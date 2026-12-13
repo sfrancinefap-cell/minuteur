@@ -2,6 +2,7 @@
 import * as audio from './audio.js';
 import * as stockage from './stockage.js';
 import { enregistrer, enregistrementPossible } from './enregistrement.js';
+import { creerSauvegarde, lireFichierImporte, fusionnerSeances, nomFichierSauvegarde } from './sauvegarde.js';
 import { MODELES } from './modeles.js';
 import { VERSION } from './version.js';
 import {
@@ -57,13 +58,6 @@ function ecrire(id, texte) {
   $(id).textContent = texte;
 }
 
-function base64VersOctets(texte) {
-  const binaire = atob(texte);
-  const octets = new Uint8Array(binaire.length);
-  for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
-  return octets.buffer;
-}
-
 // --- Écran allumé (Screen Wake Lock) ----------------------------------------
 
 async function demanderVerrouEcran() {
@@ -117,6 +111,7 @@ async function demarrerSeance(seanceChoisie) {
     toursTotal: nombreDeTours(phases),
     nbExercices: choisie.exercices.length,
   };
+  majBandeau();
   chrono.arreter();
   boutonsSeance(false);
   afficherEcran('seance');
@@ -256,6 +251,7 @@ function arreterSeance() {
   libererVerrouEcran();
   afficherEcran('accueil');
   afficherListe();
+  majBandeau();
 }
 
 function initialiserAppuiLong() {
@@ -328,42 +324,77 @@ async function chargerVoix() {
   majEtatVoix();
 }
 
-async function importerVoix(fichier) {
-  message('message-voix', 'Import en cours…');
-  let sons;
+// Import d'un fichier : fichier de voix (fabriqué sur le Mac) ou sauvegarde.
+async function importerFichier(fichier, idMessage) {
+  message(idMessage, 'Import en cours…');
+  let lu;
   try {
-    const donnees = JSON.parse(await fichier.text());
-    if (donnees?.format !== 'minuteur-voix' || !Array.isArray(donnees.voix)) throw new Error('format');
-    sons = donnees.voix
-      .filter((v) => v && typeof v.cle === 'string' && typeof v.audio === 'string')
-      .map((v) => ({
-        id: 'mac:' + v.cle,
-        source: 'mac',
-        cle: v.cle,
-        texte: String(v.texte || v.cle),
-        type: String(v.type || ''),
-        octets: base64VersOctets(v.audio),
-      }));
-    if (!sons.length) throw new Error('vide');
-    reglages.voixSysteme = String(donnees.voixSysteme || '');
+    lu = lireFichierImporte(await fichier.text());
   } catch (e) {
-    message('message-voix', "Ce fichier n'est pas un fichier de voix du Minuteur (voix-minuteur.json).", 'erreur');
+    message(idMessage, "Ce fichier n'est ni un fichier de voix (voix-minuteur.json) ni une sauvegarde du Minuteur.", 'erreur');
     return;
   }
+  let bilan = null;
   try {
-    await stockage.remplacerSons('mac', sons);
-    stockage.demanderConservation();
+    if (lu.type === 'voix') {
+      await stockage.remplacerSons('mac', lu.sons); // un nouveau fichier de voix remplace l'ancien
+      audio.oublierSource('mac');
+    } else {
+      for (const son of lu.sons) {
+        await stockage.ecrireSon(son);
+        audio.oublierId(son.id);
+      }
+      bilan = fusionnerSeances(seances, lu.seances);
+      seances = bilan.seances;
+      enregistrerSeances();
+      afficherListe();
+    }
+    if (lu.voixSysteme) reglages.voixSysteme = lu.voixSysteme;
     stockage.ecrireReglages(reglages);
-    audio.oublierSource('mac');
+    stockage.demanderConservation();
     const illisibles = await rechargerSons();
-    const lisibles = sons.length - illisibles;
-    if (illisibles) message('message-voix', `${lisibles} voix importées, ${illisibles} illisible(s).`, 'erreur');
-    else message('message-voix', `✓ ${lisibles} voix importées.`, 'ok');
+    const voix = `${lu.sons.length - illisibles} voix`;
+    const texte = lu.type === 'voix'
+      ? `✓ ${voix} importées.`
+      : `✓ ${bilan.ajoutees} séance(s) ajoutée(s), ${bilan.remplacees} mise(s) à jour, ${voix} importées.`;
+    message(idMessage, texte + (illisibles ? ` ${illisibles} illisible(s).` : ''), illisibles ? 'erreur' : 'ok');
   } catch (e) {
-    message('message-voix', "L'import a échoué : " + (e && e.message ? e.message : e), 'erreur');
+    message(idMessage, "L'import a échoué : " + (e && e.message ? e.message : e), 'erreur');
   }
   majEtatVoix();
-  if (!$('ecran-editeur').hidden) majVoixEditeur();
+}
+
+// Export : sur iPhone, la feuille de partage s'ouvre (AirDrop, Enregistrer dans
+// Fichiers) ; ailleurs, le fichier est téléchargé.
+// Tout est préparé sans attendre, pour rester dans le geste de l'utilisateur.
+function exporter() {
+  const nom = nomFichierSauvegarde();
+  const contenu = JSON.stringify(creerSauvegarde(seances, sonsStockes, VERSION, reglages.voixSysteme || ''));
+  const fichier = new File([contenu], nom, { type: 'application/json' });
+  const resume = `${seances.length} séance(s), ${sonsStockes.length} voix`;
+  const tactile = window.matchMedia('(pointer: coarse)').matches;
+  if (tactile && navigator.canShare && navigator.canShare({ files: [fichier] })) {
+    navigator.share({ files: [fichier] })
+      .then(() => message('message-sauvegarde', `✓ Sauvegarde partagée (${resume}).`, 'ok'))
+      .catch((e) => {
+        if (e && e.name === 'AbortError') message('message-sauvegarde', 'Export annulé.');
+        else telecharger(fichier, resume);
+      });
+    return;
+  }
+  telecharger(fichier, resume);
+}
+
+function telecharger(fichier, resume) {
+  const url = URL.createObjectURL(fichier);
+  const lien = document.createElement('a');
+  lien.href = url;
+  lien.download = fichier.name;
+  document.body.append(lien);
+  lien.click();
+  lien.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  message('message-sauvegarde', `✓ ${fichier.name} téléchargé (${resume}).`, 'ok');
 }
 
 // --- Réglages -----------------------------------------------------------------
@@ -393,11 +424,14 @@ function initialiserReglages() {
     $('info-session').textContent = 'Ce navigateur ne propose pas ce réglage (il ne sert que sur iPhone).';
   }
 
-  $('fichier-voix').addEventListener('change', (e) => {
-    const fichier = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (fichier) importerVoix(fichier);
-  });
+  for (const [idChamp, idMessage] of [['fichier-voix', 'message-voix'], ['fichier-sauvegarde', 'message-sauvegarde']]) {
+    $(idChamp).addEventListener('change', (e) => {
+      const fichier = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (fichier) importerFichier(fichier, idMessage);
+    });
+  }
+  $('btn-exporter').addEventListener('click', exporter);
 }
 
 // --- Liste des séances ------------------------------------------------------
@@ -498,12 +532,13 @@ let brouillonNouveau = false;
 let brouillonInitial = '';
 let enregistrementEnCours = null; // { index, cle, ctrl }
 
-const pas = (champ, valeurPas, nom) => `
+// Boutons − / + : à la seconde près (on peut aussi taper la valeur).
+const pas = (champ, nom) => `
   <div class="pas">
-    <button class="pas-btn" type="button" data-pas="-${valeurPas}" aria-label="${nom} : moins ${valeurPas} secondes">−</button>
+    <button class="pas-btn" type="button" data-pas="-1" aria-label="${nom} : moins 1 seconde">−</button>
     <input class="pas-valeur" type="text" inputmode="numeric" pattern="[0-9]*" data-champ="${champ}" aria-label="${nom} en secondes">
     <span class="unite">s</span>
-    <button class="pas-btn" type="button" data-pas="${valeurPas}" aria-label="${nom} : plus ${valeurPas} secondes">+</button>
+    <button class="pas-btn" type="button" data-pas="1" aria-label="${nom} : plus 1 seconde">+</button>
   </div>`;
 
 const MODELE_EXERCICE = `
@@ -517,8 +552,8 @@ const MODELE_EXERCICE = `
     <button class="btn btn-petit" type="button" data-action="enregistrer"></button>
     <button class="btn btn-petit" type="button" data-action="ecouter">▶ Écouter</button>
   </div>
-  <div class="reglage">${'<span>Effort</span>' + pas('effort', 5, 'Effort')}</div>
-  <div class="reglage">${'<span>Repos</span>' + pas('repos', 5, 'Repos')}</div>
+  <div class="reglage">${'<span>Effort</span>' + pas('effort', 'Effort')}</div>
+  <div class="reglage">${'<span>Repos</span>' + pas('repos', 'Repos')}</div>
   <div class="ed-ex-actions">
     <button class="btn btn-petit btn-secondaire" type="button" data-action="monter">↑ Monter</button>
     <button class="btn btn-petit btn-secondaire" type="button" data-action="descendre">↓ Descendre</button>
@@ -747,6 +782,59 @@ function initialiserEditeur() {
   $('ed-annuler').addEventListener('click', annulerEditeur);
 }
 
+// --- Mises à jour (service worker) --------------------------------------------
+
+let inscriptionSw = null;
+let miseAJourPrete = false;
+let rechargementDemande = false;
+let derniereVerification = 0;
+
+// Le bandeau « Nouvelle version » n'apparaît jamais pendant une séance.
+function majBandeau() {
+  $('bandeau-maj').hidden = !miseAJourPrete || !!seance;
+}
+
+function verifierAttente() {
+  if (inscriptionSw && inscriptionSw.waiting && navigator.serviceWorker.controller) {
+    miseAJourPrete = true;
+    majBandeau();
+  }
+}
+
+// Demande au serveur s'il existe une nouvelle version (au plus une fois par minute).
+function chercherMiseAJour() {
+  if (!inscriptionSw || seance || Date.now() - derniereVerification < 60_000) return;
+  derniereVerification = Date.now();
+  inscriptionSw.update().catch(() => { /* hors ligne : on réessaiera plus tard */ });
+}
+
+async function initialiserMisesAJour() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (rechargementDemande) location.reload();
+  });
+  $('btn-maj').addEventListener('click', () => {
+    if (!inscriptionSw || !inscriptionSw.waiting) {
+      location.reload();
+      return;
+    }
+    rechargementDemande = true;
+    inscriptionSw.waiting.postMessage('activer');
+  });
+  try {
+    inscriptionSw = await navigator.serviceWorker.register('sw.js');
+  } catch (e) {
+    console.warn('Mode hors ligne indisponible', e);
+    return;
+  }
+  derniereVerification = Date.now(); // l'enregistrement vient de vérifier
+  inscriptionSw.addEventListener('updatefound', () => {
+    const nouveau = inscriptionSw.installing;
+    if (nouveau) nouveau.addEventListener('statechange', () => { if (nouveau.state === 'installed') verifierAttente(); });
+  });
+  verifierAttente();
+}
+
 // --- Démarrage de l'app ------------------------------------------------------
 
 function initialiser() {
@@ -786,7 +874,10 @@ function initialiser() {
 
   // Quitter l'app met la séance en pause ; au retour, on redemande l'écran allumé.
   document.addEventListener('visibilitychange', () => {
-    if (!seance) return;
+    if (!seance) {
+      if (document.visibilityState === 'visible') chercherMiseAJour();
+      return;
+    }
     if (document.visibilityState === 'hidden') mettreEnPause();
     else if (!seance.termine) demanderVerrouEcran();
   });
@@ -797,6 +888,7 @@ function initialiser() {
   }
 
   chargerVoix();
+  initialiserMisesAJour();
 }
 
 initialiser();

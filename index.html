@@ -11,6 +11,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
   <link rel="stylesheet" href="style.css">
   <title>Minuteur</title>
   <script type="module" src="js/app.js"></script>
@@ -62,10 +64,10 @@
     <div class="reglage reglage-global">
       <span class="champ-titre">Préparation</span>
       <div class="pas">
-        <button class="pas-btn" type="button" data-pas="-5" aria-label="Moins 5 secondes">−</button>
+        <button class="pas-btn" type="button" data-pas="-1" aria-label="Moins 1 seconde">−</button>
         <input class="pas-valeur" type="text" inputmode="numeric" pattern="[0-9]*" data-champ="preparation" aria-label="Préparation en secondes">
         <span class="unite">s</span>
-        <button class="pas-btn" type="button" data-pas="5" aria-label="Plus 5 secondes">+</button>
+        <button class="pas-btn" type="button" data-pas="1" aria-label="Plus 1 seconde">+</button>
       </div>
     </div>
     <div class="reglage reglage-global">
@@ -80,10 +82,10 @@
     <div class="reglage reglage-global">
       <span class="champ-titre">Repos entre les tours</span>
       <div class="pas">
-        <button class="pas-btn" type="button" data-pas="-5" aria-label="Moins 5 secondes">−</button>
+        <button class="pas-btn" type="button" data-pas="-1" aria-label="Moins 1 seconde">−</button>
         <input class="pas-valeur" type="text" inputmode="numeric" pattern="[0-9]*" data-champ="reposEntreTours" aria-label="Repos entre les tours en secondes">
         <span class="unite">s</span>
-        <button class="pas-btn" type="button" data-pas="5" aria-label="Plus 5 secondes">+</button>
+        <button class="pas-btn" type="button" data-pas="1" aria-label="Plus 1 seconde">+</button>
       </div>
     </div>
     <p class="aide">Repos entre les tours à 0 : le repos du dernier exercice s'applique.</p>
@@ -135,6 +137,16 @@
         elle ne partage pas ses données avec Safari.</p>
     </section>
 
+    <section class="bloc">
+      <h2>Sauvegarde</h2>
+      <p class="aide">Un fichier avec vos séances, vos enregistrements et les voix : pour passer de l'iPhone au Mac,
+        ou garder une copie. Ce fichier est personnel : ne le publiez pas.</p>
+      <button id="btn-exporter" class="btn btn-secondaire btn-large" type="button">Exporter</button>
+      <label class="btn btn-secondaire btn-large" for="fichier-sauvegarde">Importer une sauvegarde</label>
+      <input id="fichier-sauvegarde" class="invisible" type="file">
+      <p id="message-sauvegarde" class="message" role="status"></p>
+    </section>
+
     <button id="btn-tester-reglages" class="btn btn-secondaire btn-large" type="button">Tester le son (bip + annonce)</button>
     <p id="message-reglages" class="message" role="status"></p>
 
@@ -174,6 +186,12 @@
       <button id="s-retour" class="s-btn s-retour" type="button" hidden>Retour</button>
     </div>
   </section>
+
+  <!-- Mise à jour disponible (jamais pendant une séance) -->
+  <div id="bandeau-maj" class="bandeau-maj" role="status" hidden>
+    <span>Nouvelle version disponible</span>
+    <button id="btn-maj" class="btn btn-vert" type="button">Recharger</button>
+  </div>
 
 </body>
 </html>

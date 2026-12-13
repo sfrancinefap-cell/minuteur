@@ -2,3 +2,4 @@
 voix-minuteur*.json
 *.wav
 .DS_Store
+minuteur-sauvegarde*.json

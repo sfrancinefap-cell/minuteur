@@ -1,8 +1,8 @@
 /* Minuteur : fond noir, texte blanc, très contrasté. */
 
 :root {
-  --fond: #000;
-  --texte: #fff;
+  --fond: #000000;
+  --texte: #ffffff;
   --gris: #b8b8b8;
   --carte: #161616;
   --bord: #3a3a3a;
@@ -130,6 +130,17 @@ h2 { font-size: 1.3rem; margin: 0 0 .5rem; }
 .ed-voix-etat { color: var(--gris); font-weight: 600; margin-right: auto; }
 .ed-ex-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .5rem; }
 .ed-total { font-size: 1.3rem; margin: 1rem 0 .3rem; }
+
+/* --- Bandeau de mise à jour --- */
+
+.bandeau-maj {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .8rem calc(env(safe-area-inset-right) + 1rem) calc(env(safe-area-inset-bottom) + .8rem) calc(env(safe-area-inset-left) + 1rem);
+  background: #111; border-top: 3px solid var(--vert); font-weight: 700;
+}
+/* Le bandeau ne cache jamais le bas de la page. */
+body:has(.bandeau-maj:not([hidden])) .page { padding-bottom: calc(env(safe-area-inset-bottom) + 6.5rem); }
 
 /* --- Séance en cours --- */
 

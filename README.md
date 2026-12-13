@@ -14,6 +14,18 @@ Les annonces sont fabriquées sur un Mac avec `outils/voix-mac.sh` (commande `sa
 Le fichier produit (`voix-minuteur.json`) est personnel : la licence de macOS réserve
 les voix du système à un usage personnel. Il ne doit pas être ajouté à ce dépôt.
 
+## Sauvegarde
+
+Réglages > Sauvegarde > Exporter crée `minuteur-sauvegarde-AAAA-MM-JJ.json` (séances,
+voix, enregistrements). Ce fichier est personnel : il ne doit pas être ajouté à ce dépôt.
+L'import ajoute ou met à jour des séances, sans jamais rien supprimer.
+
+## Hors ligne et mises à jour
+
+`sw.js` garde une copie de l'app sur l'appareil. À chaque mise en ligne, changer
+`VERSION` dans `js/version.js` **et** dans `sw.js` (un test vérifie qu'elles sont égales) :
+l'app affiche alors « Nouvelle version disponible – Recharger », jamais pendant une séance.
+
 ## Tests
 
 ```bash

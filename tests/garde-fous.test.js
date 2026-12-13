@@ -7,7 +7,7 @@ import { MODELES } from '../js/modeles.js';
 
 const racine = new URL('../', import.meta.url);
 const lire = (chemin) => readFileSync(new URL(chemin, racine), 'utf8');
-const fichiersApp = ['index.html', ...readdirSync(new URL('js/', racine)).map((f) => 'js/' + f)];
+const fichiersApp = ['index.html', 'sw.js', ...readdirSync(new URL('js/', racine)).map((f) => 'js/' + f)];
 
 test('aucune synthèse vocale, aucun lecteur <audio>, jamais le mode qui met la musique en pause', () => {
   const interdits = [/speechSynthesis/, /SpeechSynthesisUtterance/, /<audio/i, /new Audio\s*\(/, /['"]playback['"]/, /['"]play-and-record['"]/];

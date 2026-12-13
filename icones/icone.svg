@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#000"/>
+  <!-- bouton du chronomètre -->
+  <rect x="216" y="38" width="80" height="44" rx="12" fill="#fff"/>
+  <rect x="242" y="76" width="28" height="34" fill="#fff"/>
+  <!-- anneau : travail (rouge) puis repos (bleu) -->
+  <g transform="rotate(-90 256 292)" fill="none" stroke-width="58">
+    <circle cx="256" cy="292" r="170" stroke="#1f1f1f"/>
+    <circle cx="256" cy="292" r="170" stroke="#ff453a" stroke-dasharray="684 2000" stroke-dashoffset="-14"/>
+    <circle cx="256" cy="292" r="170" stroke="#0a84ff" stroke-dasharray="328 2000" stroke-dashoffset="-726"/>
+  </g>
+  <!-- aiguille -->
+  <line x1="256" y1="292" x2="322" y2="213" stroke="#fff" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="256" cy="292" r="26" fill="#fff"/>
+</svg>
