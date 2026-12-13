@@ -119,13 +119,14 @@
     </header>
 
     <section class="bloc">
-      <h2><label for="volume">Volume des signaux</label></h2>
+      <h2><label for="volume">Volume des sons de l'app</label></h2>
       <div class="ligne-volume">
-        <input id="volume" type="range" min="0.25" max="3" step="0.05">
+        <input id="volume" type="range" min="0.1" max="1" step="0.1">
         <output id="volume-valeur" for="volume">100 %</output>
       </div>
-      <p class="aide">Volume des bips et des voix par rapport à la musique.
-        Le volume général se règle avec les boutons de l'iPhone.</p>
+      <p class="aide">Règle les sons et les voix de l'app, pas la musique. Aussi réglable pendant la séance (icône haut-parleur).
+        100 % = le plus fort possible sans grésiller ; pour plus fort, utilisez les boutons de volume de l'iPhone
+        (ils règlent aussi la musique).</p>
     </section>
 
     <section class="bloc">
@@ -228,10 +229,20 @@
       </button>
       <button id="s-retour" class="s-retour" type="button" hidden>Retour</button>
     </div>
-    <button id="s-arret" class="s-arret" type="button" aria-label="Arrêt : maintenir appuyé">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
-      Maintenir pour arrêter
-    </button>
+    <div class="s-bas">
+      <button id="s-volume" class="s-btn s-btn-petit" type="button" aria-label="Volume des sons" aria-expanded="false" aria-controls="s-barre-volume">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4.5v15L8 15H4zM16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18.4 6a8.5 8.5 0 0 1 0 12L17 16.6a6.5 6.5 0 0 0 0-9.2z"/></svg>
+      </button>
+      <button id="s-arret" class="s-arret" type="button" aria-label="Arrêt : maintenir appuyé">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+        Maintenir pour arrêter
+      </button>
+      <div id="s-barre-volume" class="s-barre-volume" role="group" aria-label="Volume des sons" hidden>
+        <button id="s-moins" class="s-btn s-btn-petit" type="button" aria-label="Moins fort">−</button>
+        <span id="s-volume-valeur" class="s-volume-valeur" aria-live="polite">Volume 100 %</span>
+        <button id="s-plus" class="s-btn s-btn-petit" type="button" aria-label="Plus fort">+</button>
+      </div>
+    </div>
   </section>
 
   <!-- Mise à jour disponible (jamais pendant une séance) -->

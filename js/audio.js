@@ -14,10 +14,10 @@ const PIC_MAX = 1.2; // au-delà, le limiteur de sortie prend le relais
 const PAUSE_ENTRE_VOIX = 0.08; // secondes
 
 let ctx = null;
-let sortie = null; // gain = « volume des signaux »
+let sortie = null; // gain = volume des sons de l'app
 let idJeu = JEU_DEFAUT; // jeu de sons de la séance
 const instances = new Map(); // id du jeu → jeu prêt pour le contexte audio
-let volume = 1;
+let gain = 1; // gain de sortie, déduit du niveau choisi
 let modeSession = 'ambient';
 let finDesVoix = 0; // instant (horloge audio) où la dernière annonce se termine
 const sourcesActives = new Set();
@@ -59,10 +59,20 @@ export function libererMicro() {
   reglerMode(modeSession);
 }
 
-export function reglerVolume(v) {
-  volume = v;
-  if (sortie) sortie.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+// Niveau (10 % à 100 %) → gain. Au carré, pour suivre l'oreille : chaque cran de 10 %
+// s'entend ; 50 % ≈ −12 dB, 10 % = −40 dB (très faible, jamais muet).
+// 100 % = le plus fort possible sans grésiller : au-delà, seul le volume de l'iPhone monte.
+export function gainDepuisNiveau(niveau) {
+  const n = Math.min(1, Math.max(0.1, Number(niveau) || 0));
+  return n * n;
 }
+
+export function reglerVolume(niveau) {
+  gain = gainDepuisNiveau(niveau);
+  if (sortie) sortie.gain.setTargetAtTime(gain, ctx.currentTime, 0.02);
+}
+
+export const gainActuel = () => gain;
 
 // À appeler directement dans un geste de l'utilisateur (appui sur un bouton) :
 // iOS n'autorise le son qu'à cette condition. Renvoie une promesse.
@@ -71,7 +81,7 @@ export function activer() {
   if (!ctx) {
     const Contexte = window.AudioContext || window.webkitAudioContext;
     ctx = new Contexte({ latencyHint: 'interactive' });
-    // Limiteur : évite la saturation quand le volume des signaux est poussé.
+    // Limiteur : évite la saturation (voix fortes, sons superposés).
     const limiteur = ctx.createDynamicsCompressor();
     limiteur.threshold.value = -1;
     limiteur.knee.value = 0;
@@ -79,7 +89,7 @@ export function activer() {
     limiteur.attack.value = 0.002;
     limiteur.release.value = 0.1;
     sortie = ctx.createGain();
-    sortie.gain.value = volume;
+    sortie.gain.value = gain;
     sortie.connect(limiteur);
     // Écrêtage doux de sécurité : les attaques très brèves qui passent le limiteur
     // sont arrondies au lieu de grésiller.

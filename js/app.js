@@ -100,8 +100,35 @@ function majTemoins() {
 // --- Séance -----------------------------------------------------------------
 
 function boutonsSeance(termine) {
-  for (const id of ['s-precedent', 's-pause', 's-suivant', 's-arret']) $(id).hidden = termine;
+  ouvrirVolume(false);
+  for (const id of ['s-precedent', 's-pause', 's-suivant', 's-arret', 's-volume']) $(id).hidden = termine;
   $('s-retour').hidden = !termine;
+}
+
+// Barre de volume de la séance : elle prend la place de « Maintenir pour arrêter »
+// et se referme seule après 4 s sans appui. La séance continue pendant ce temps.
+const DELAI_BARRE_VOLUME_MS = 4000;
+let fermetureVolume = null;
+
+function ouvrirVolume(ouvrir) {
+  clearTimeout(fermetureVolume);
+  fermetureVolume = null;
+  $('s-barre-volume').hidden = !ouvrir;
+  $('s-arret').hidden = ouvrir || !seance || seance.termine;
+  $('s-volume').setAttribute('aria-expanded', String(ouvrir));
+  if (ouvrir) {
+    afficherNiveau();
+    fermetureVolume = setTimeout(() => ouvrirVolume(false), DELAI_BARRE_VOLUME_MS);
+  }
+}
+
+// − ou + : nouveau volume tout de suite, et le son du 3-2-1 de la séance pour l'entendre.
+function changerNiveau(sens) {
+  reglerNiveau(reglages.niveau + sens * 0.1);
+  ouvrirVolume(true);
+  audio.activer() // dans le geste de l'utilisateur
+    .then(() => audio.bip(audio.maintenant() + 0.03))
+    .catch(() => {});
 }
 
 async function demarrerSeance(seanceChoisie) {
@@ -305,6 +332,7 @@ function terminer() {
 
 function arreterSeance() {
   if (seance && !seance.termine) inscrireSeance(false);
+  ouvrirVolume(false);
   audio.toutArreter();
   chrono.arreter();
   seance = null;
@@ -469,17 +497,26 @@ function telecharger(fichier, resume) {
 
 // --- Réglages -----------------------------------------------------------------
 
+// Volume des sons de l'app : un seul réglage, modifiable dans Réglages et pendant la séance.
+function afficherNiveau() {
+  const pct = Math.round(reglages.niveau * 100);
+  $('volume').value = String(reglages.niveau);
+  $('volume-valeur').textContent = pct + ' %';
+  $('s-volume-valeur').textContent = `Volume ${pct} %`;
+  $('s-moins').disabled = reglages.niveau <= stockage.NIVEAU_MIN;
+  $('s-plus').disabled = reglages.niveau >= stockage.NIVEAU_MAX;
+}
+
+function reglerNiveau(n) {
+  reglages.niveau = stockage.bornerNiveau(n);
+  audio.reglerVolume(reglages.niveau);
+  stockage.ecrireReglages(reglages);
+  afficherNiveau();
+}
+
 function initialiserReglages() {
-  const curseur = $('volume');
-  const majVolume = () => { $('volume-valeur').textContent = Math.round(reglages.volume * 100) + ' %'; };
-  curseur.value = String(reglages.volume);
-  majVolume();
-  curseur.addEventListener('input', () => {
-    reglages.volume = Number(curseur.value);
-    audio.reglerVolume(reglages.volume);
-    stockage.ecrireReglages(reglages);
-    majVolume();
-  });
+  afficherNiveau();
+  $('volume').addEventListener('input', () => reglerNiveau(Number($('volume').value)));
 
   for (const radio of document.querySelectorAll('input[name="mode"]')) {
     radio.checked = radio.value === reglages.mode;
@@ -1094,7 +1131,7 @@ function initialiser() {
     seances = enregistrees.map(normaliserSeance);
   }
 
-  audio.reglerVolume(reglages.volume);
+  audio.reglerVolume(reglages.niveau);
   audio.reglerMode(reglages.mode); // avant tout son : mode qui se mélange à la musique
 
   initialiserReglages();
@@ -1113,6 +1150,9 @@ function initialiser() {
   $('s-suivant').addEventListener('click', () => seance && aller(cibleSuivante(seance.phases, chrono.ecoule())));
   $('s-precedent').addEventListener('click', () => seance && aller(ciblePrecedente(seance.phases, chrono.ecoule())));
   $('s-retour').addEventListener('click', arreterSeance);
+  $('s-volume').addEventListener('click', () => ouvrirVolume($('s-barre-volume').hidden));
+  $('s-moins').addEventListener('click', () => changerNiveau(-1));
+  $('s-plus').addEventListener('click', () => changerNiveau(1));
 
   // Son coupé par le système pendant la séance : un appui sur l'écran le relance.
   $('ecran-seance').addEventListener('pointerdown', () => {
@@ -1131,7 +1171,7 @@ function initialiser() {
   window.addEventListener('pagehide', quitterApp);
 
   if (new URLSearchParams(location.search).has('test')) {
-    window.minuteurTest = { journal, chrono, etat: () => seance && etatA(seance.phases, chrono.ecoule()), seances: () => seances, historique: () => historique, jeu: () => audio.jeuActuel() };
+    window.minuteurTest = { journal, chrono, etat: () => seance && etatA(seance.phases, chrono.ecoule()), seances: () => seances, historique: () => historique, jeu: () => audio.jeuActuel(), gain: () => audio.gainActuel(), reglages: () => reglages };
   }
 
   chargerVoix();

@@ -5,11 +5,33 @@
 const CLE_REGLAGES = 'minuteur.reglages';
 const CLE_SEANCES = 'minuteur.seances';
 const CLE_HISTORIQUE = 'minuteur.historique';
-const REGLAGES_DEFAUT = { volume: 1, mode: 'ambient' };
+// niveau : volume des sons de l'app, de 0,1 (10 %) à 1 (100 % = le plus fort sans grésiller).
+const REGLAGES_DEFAUT = { niveau: 1, mode: 'ambient' };
+export const NIVEAU_MIN = 0.1;
+export const NIVEAU_MAX = 1;
+
+// Niveau arrondi au cran de 10 %, entre 10 % et 100 %.
+export function bornerNiveau(n) {
+  const x = Number(n);
+  if (!Number.isFinite(x)) return NIVEAU_MAX;
+  return Math.min(NIVEAU_MAX, Math.max(NIVEAU_MIN, Math.round(x * 10) / 10));
+}
+
+// Réglages lus → réglages valides. Avant la 0.7, « volume » était un gain de 0,25 à 3
+// (au-delà de 1, il n'agissait presque plus) : il devient le niveau qui sonne pareil.
+export function normaliserReglages(brut) {
+  const lu = brut && typeof brut === 'object' ? brut : {};
+  const r = { ...REGLAGES_DEFAUT, ...lu };
+  if (lu.niveau !== undefined) r.niveau = bornerNiveau(lu.niveau);
+  else if (typeof lu.volume === 'number' && lu.volume > 0) r.niveau = bornerNiveau(Math.sqrt(lu.volume));
+  delete r.volume;
+  r.mode = r.mode === 'transient' ? 'transient' : 'ambient';
+  return r;
+}
 
 export function lireReglages() {
   try {
-    return { ...REGLAGES_DEFAUT, ...JSON.parse(localStorage.getItem(CLE_REGLAGES) || '{}') };
+    return normaliserReglages(JSON.parse(localStorage.getItem(CLE_REGLAGES) || '{}'));
   } catch (e) {
     return { ...REGLAGES_DEFAUT };
   }

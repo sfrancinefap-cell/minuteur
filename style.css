@@ -303,9 +303,18 @@ body:has(.bandeau-maj:not([hidden])) .page { padding-bottom: calc(env(safe-area-
   background: var(--texte); color: var(--fond); font: inherit; font-size: 1.35rem; font-weight: 800;
 }
 
+/* Rangée du bas : volume, puis arrêt (ou la barre de volume, quand elle est ouverte). */
+.s-bas { grid-area: arret; display: flex; align-items: center; justify-content: center; gap: .7rem; min-height: 2.9rem; }
+.s-btn-petit { width: 2.9rem; height: 2.9rem; font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.s-btn-petit svg { width: 1.3rem; height: 1.3rem; }
+#s-volume[aria-expanded="true"] { background: var(--texte); color: var(--fond); }
+.s-btn:disabled { opacity: .35; }
+.s-barre-volume { display: flex; align-items: center; gap: .7rem; }
+.s-volume-valeur { min-width: 7.2rem; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+
 /* Arrêt par appui long : la pastille se remplit pendant 1,5 s. */
 .s-arret {
-  grid-area: arret; position: relative; overflow: hidden;
+  position: relative; overflow: hidden;
   display: inline-flex; align-items: center; gap: .55rem;
   height: 2.6rem; padding: 0 1.3rem; border-radius: 1.3rem;
   border: 1px solid var(--bord); background: var(--pastille); color: #d5dbe3;
@@ -332,4 +341,5 @@ body:has(.bandeau-maj:not([hidden])) .page { padding-bottom: calc(env(safe-area-
   .s-ligne2 { font-size: clamp(1rem, 5dvh, 1.3rem); }
   .s-btn { width: 3.3rem; height: 3.3rem; }
   .s-btn-principal { width: 4.4rem; height: 4.4rem; }
+  .s-btn-petit { width: 2.9rem; height: 2.9rem; }
 }

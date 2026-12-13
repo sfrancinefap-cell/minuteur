@@ -8,6 +8,8 @@ HTML, CSS et JavaScript, sans framework, sans dépendance, sans compte, sans sta
   une séance arrêtée aussi, après au moins une minute (temps réel, pauses exclues).
 - Jeux de sons (`js/sons.js`) : Bips, Cloche de ring, Sifflet, Bois, Marimba, Rétro, un par séance.
   Tous synthétisés par l'app : aucun fichier son.
+- Volume des sons de l'app : de 10 % à 100 % (100 % = le plus fort sans grésiller), dans Réglages
+  et pendant la séance. Il ne règle pas la musique.
 - Les sons et les annonces passent par Web Audio, avec une session audio `ambient`
   (ou `transient`), pour se mélanger à la musique sans l'interrompre.
 - Le temps est calculé à partir d'horodatages (`js/moteur.js`), jamais en décrémentant un compteur.
