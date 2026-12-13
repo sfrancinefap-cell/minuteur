@@ -3,6 +3,7 @@
 // - sons (voix du Mac, vos enregistrements) : base IndexedDB.
 
 const CLE_REGLAGES = 'minuteur.reglages';
+const CLE_SEANCES = 'minuteur.seances';
 const REGLAGES_DEFAUT = { volume: 1, mode: 'ambient' };
 
 export function lireReglages() {
@@ -15,6 +16,23 @@ export function lireReglages() {
 
 export function ecrireReglages(reglages) {
   localStorage.setItem(CLE_REGLAGES, JSON.stringify(reglages));
+}
+
+// Séances : null au tout premier lancement (aucune liste encore enregistrée).
+export function lireSeances() {
+  const texte = localStorage.getItem(CLE_SEANCES);
+  if (texte === null) return null;
+  try {
+    const liste = JSON.parse(texte);
+    return Array.isArray(liste) ? liste : [];
+  } catch (e) {
+    console.warn('Séances illisibles', e);
+    return [];
+  }
+}
+
+export function ecrireSeances(liste) {
+  localStorage.setItem(CLE_SEANCES, JSON.stringify(liste));
 }
 
 let base = null;
@@ -62,6 +80,21 @@ export async function remplacerSons(source, sons) {
       for (const son of sons) magasin.put(son);
     }
   };
+  await attendre(transaction);
+}
+
+// Ajoute ou remplace un son (par exemple votre enregistrement pour un exercice).
+export async function ecrireSon(son) {
+  const db = await ouvrir();
+  const transaction = db.transaction('sons', 'readwrite');
+  transaction.objectStore('sons').put(son);
+  await attendre(transaction);
+}
+
+export async function supprimerSon(id) {
+  const db = await ouvrir();
+  const transaction = db.transaction('sons', 'readwrite');
+  transaction.objectStore('sons').delete(id);
   await attendre(transaction);
 }
 

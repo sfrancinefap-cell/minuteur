@@ -38,6 +38,24 @@ export function reglerMode(mode) {
   appliquerSession();
 }
 
+// Avant d'utiliser le micro : on laisse le système choisir le mode adapté.
+// (La musique se met alors en pause : c'est iOS qui l'impose pendant un enregistrement.)
+export function preparerMicro() {
+  if (ctx && ctx.state === 'running') ctx.suspend();
+  if (!sessionAudioDisponible()) return;
+  try {
+    navigator.audioSession.type = 'auto';
+  } catch (e) {
+    console.warn('Session audio', e);
+  }
+}
+
+// Après l'enregistrement : retour au mode qui se mélange à la musique.
+// Le son reprendra au prochain appui (Démarrer, Tester, Écouter).
+export function libererMicro() {
+  reglerMode(modeSession);
+}
+
 export function reglerVolume(v) {
   volume = v;
   if (sortie) sortie.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
@@ -209,6 +227,11 @@ async function decoderEtNormaliser(octets) {
   return tampon;
 }
 
+// Oublie une voix précise (avant de la remplacer).
+export function oublierId(id) {
+  tamponsParId.delete(id);
+}
+
 // Oublie les voix d'une source (avant de les remplacer par un nouvel import).
 export function oublierSource(source) {
   for (const id of [...tamponsParId.keys()]) if (id.startsWith(source + ':')) tamponsParId.delete(id);
@@ -241,3 +264,4 @@ export async function chargerSons(sons) {
 }
 
 export const nombreDeVoix = () => tamponsParCle.size;
+export const sonPret = (id) => tamponsParId.has(id);

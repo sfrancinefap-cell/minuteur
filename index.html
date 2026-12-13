@@ -17,7 +17,7 @@
 </head>
 <body>
 
-  <!-- Accueil -->
+  <!-- Accueil : liste des séances -->
   <main id="ecran-accueil" class="ecran page">
     <header class="entete">
       <h1>Minuteur</h1>
@@ -30,17 +30,73 @@
         Désactivez-le avec le bouton Action (côté gauche de l'iPhone) ou depuis le Centre de contrôle.</p>
     </div>
 
-    <article class="carte">
-      <h2 id="seance-nom">Tabata</h2>
-      <p id="seance-resume" class="resume"></p>
-      <button id="btn-demarrer" class="btn btn-principal" type="button">Démarrer</button>
-    </article>
+    <h2 class="titre-liste">Mes séances</h2>
+    <ul id="liste-seances" class="liste-seances"></ul>
+    <p id="liste-vide" class="aide" hidden>Aucune séance : créez-en une ci-dessous.</p>
+
+    <button id="btn-nouvelle" class="btn btn-secondaire btn-large" type="button" aria-expanded="false">+ Nouvelle séance</button>
+    <div id="choix-nouvelle" class="choix-nouvelle" hidden>
+      <p class="aide">Partir de :</p>
+      <div id="choix-modeles" class="grille-boutons"></div>
+    </div>
 
     <button id="btn-tester" class="btn btn-secondaire btn-large" type="button">Tester le son (bip + annonce)</button>
     <p id="message-accueil" class="message" role="status"></p>
 
     <p class="pied">Version <span class="version"></span></p>
   </main>
+
+  <!-- Éditeur de séance -->
+  <section id="ecran-editeur" class="ecran page" hidden>
+    <header class="entete entete-editeur">
+      <button id="ed-annuler" class="btn btn-secondaire" type="button">Annuler</button>
+      <h1 id="ed-titre" class="titre-editeur">Séance</h1>
+      <button id="ed-enregistrer" class="btn btn-vert" type="button">Enregistrer</button>
+    </header>
+
+    <label class="champ">
+      <span class="champ-titre">Nom de la séance</span>
+      <input id="ed-nom" class="saisie" type="text" autocomplete="off" enterkeyhint="done" maxlength="60" placeholder="Ex. : Circuit du lundi">
+    </label>
+
+    <div class="reglage reglage-global">
+      <span class="champ-titre">Préparation</span>
+      <div class="pas">
+        <button class="pas-btn" type="button" data-pas="-5" aria-label="Moins 5 secondes">−</button>
+        <input class="pas-valeur" type="text" inputmode="numeric" pattern="[0-9]*" data-champ="preparation" aria-label="Préparation en secondes">
+        <span class="unite">s</span>
+        <button class="pas-btn" type="button" data-pas="5" aria-label="Plus 5 secondes">+</button>
+      </div>
+    </div>
+    <div class="reglage reglage-global">
+      <span class="champ-titre">Tours</span>
+      <div class="pas">
+        <button class="pas-btn" type="button" data-pas="-1" aria-label="Un tour de moins">−</button>
+        <input class="pas-valeur" type="text" inputmode="numeric" pattern="[0-9]*" data-champ="tours" aria-label="Nombre de tours">
+        <span class="unite"></span>
+        <button class="pas-btn" type="button" data-pas="1" aria-label="Un tour de plus">+</button>
+      </div>
+    </div>
+    <div class="reglage reglage-global">
+      <span class="champ-titre">Repos entre les tours</span>
+      <div class="pas">
+        <button class="pas-btn" type="button" data-pas="-5" aria-label="Moins 5 secondes">−</button>
+        <input class="pas-valeur" type="text" inputmode="numeric" pattern="[0-9]*" data-champ="reposEntreTours" aria-label="Repos entre les tours en secondes">
+        <span class="unite">s</span>
+        <button class="pas-btn" type="button" data-pas="5" aria-label="Plus 5 secondes">+</button>
+      </div>
+    </div>
+    <p class="aide">Repos entre les tours à 0 : le repos du dernier exercice s'applique.</p>
+
+    <h2 class="titre-liste">Exercices</h2>
+    <ol id="ed-exercices" class="ed-exercices"></ol>
+    <button id="ed-ajouter" class="btn btn-secondaire btn-large" type="button">+ Ajouter un exercice</button>
+
+    <p class="ed-total">Durée totale : <strong id="ed-total">0:00</strong></p>
+    <p id="message-editeur" class="message" role="status"></p>
+    <button id="ed-enregistrer-bas" class="btn btn-principal" type="button">Enregistrer</button>
+    <datalist id="noms-exercices"></datalist>
+  </section>
 
   <!-- Réglages -->
   <section id="ecran-reglages" class="ecran page" hidden>

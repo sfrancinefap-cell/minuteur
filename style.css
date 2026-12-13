@@ -79,6 +79,58 @@ h2 { font-size: 1.3rem; margin: 0 0 .5rem; }
 
 .invisible { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
+/* --- Liste des séances --- */
+
+.titre-liste { margin: 1.4rem 0 .6rem; }
+.liste-seances { list-style: none; margin: 0; padding: 0; }
+.carte h3 { font-size: 1.5rem; margin: 0; overflow-wrap: anywhere; }
+.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .6rem; }
+.actions .btn { padding: .4rem; font-size: .95rem; }
+.btn-danger { color: var(--rouge); border-color: var(--rouge); }
+.btn-vert { background: var(--vert); color: #000; border-color: var(--vert); }
+.btn-petit { min-height: 2.6rem; padding: .3rem .7rem; font-size: .95rem; background: #000; color: var(--texte); }
+.btn:disabled { opacity: .3; }
+.choix-nouvelle { margin: .3rem 0 1rem; }
+.grille-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .4rem; }
+.grille-boutons .btn { font-size: 1rem; }
+
+/* --- Éditeur --- */
+
+.entete-editeur { display: grid; grid-template-columns: auto auto; grid-template-areas: "annuler enregistrer" "titre titre"; }
+.entete-editeur #ed-annuler { grid-area: annuler; justify-self: start; }
+.entete-editeur #ed-enregistrer { grid-area: enregistrer; justify-self: end; }
+.entete-editeur .titre-editeur { grid-area: titre; font-size: 1.8rem; }
+.champ { display: block; margin-bottom: .8rem; }
+.champ-titre { display: block; font-weight: 700; }
+.champ .champ-titre { margin-bottom: .3rem; }
+.saisie {
+  width: 100%; font: inherit; font-size: 1.15rem; padding: .7rem .8rem;
+  border-radius: .7rem; border: 2px solid var(--bord); background: #111; color: var(--texte);
+}
+.saisie:focus, .pas-valeur:focus { outline: 3px solid var(--jaune); outline-offset: 1px; }
+.reglage { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .3rem 0; font-weight: 700; }
+.pas { display: flex; align-items: center; gap: .35rem; }
+.pas-btn {
+  width: 3rem; height: 3rem; border-radius: .7rem; border: 2px solid var(--texte);
+  background: #000; color: var(--texte); font-size: 1.6rem; font-weight: 700; line-height: 1;
+  touch-action: manipulation;
+}
+.pas-btn:active { opacity: .6; }
+.pas-valeur {
+  width: 4.2rem; height: 3rem; text-align: center; font: inherit; font-size: 1.3rem; font-weight: 700;
+  border-radius: .7rem; border: 2px solid var(--bord); background: #111; color: var(--texte);
+  font-variant-numeric: tabular-nums;
+}
+.unite { width: .8rem; color: var(--gris); }
+.ed-exercices { list-style: none; margin: 0; padding: 0; }
+.ed-ex { background: var(--carte); border: 1px solid var(--bord); border-radius: 1rem; padding: .8rem; margin-bottom: .8rem; }
+.ed-ex-tete { display: flex; align-items: center; gap: .6rem; margin-bottom: .2rem; }
+.ed-num { font-weight: 900; font-size: 1.4rem; min-width: 1.6rem; text-align: center; }
+.ed-ex-voix { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 2.8rem; margin: .3rem 0; }
+.ed-voix-etat { color: var(--gris); font-weight: 600; margin-right: auto; }
+.ed-ex-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .5rem; }
+.ed-total { font-size: 1.3rem; margin: 1rem 0 .3rem; }
+
 /* --- Séance en cours --- */
 
 .seance {
