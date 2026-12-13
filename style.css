@@ -152,6 +152,19 @@ h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
 .ed-ex-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .5rem; }
 .ed-ex-actions .btn { padding: .3rem .4rem; font-size: .85rem; white-space: nowrap; }
 .ed-total { font-size: 1.2rem; margin: 1rem 0 .3rem; }
+.reglage-sons { margin-top: .2rem; }
+.sons-choix { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.liste-deroulante { position: relative; display: block; min-width: 0; }
+.liste-deroulante select {
+  -webkit-appearance: none; appearance: none; width: 10.5rem; max-width: 100%;
+  font-size: 1rem; font-weight: 700; padding: .55rem 2rem .55rem .8rem; min-height: 2.8rem;
+}
+.liste-deroulante::after {
+  content: ""; position: absolute; right: .9rem; top: 50%; width: .45rem; height: .45rem;
+  border-right: 2px solid var(--gris); border-bottom: 2px solid var(--gris);
+  transform: translateY(-70%) rotate(45deg); pointer-events: none;
+}
+#ed-ecouter-sons { flex: none; white-space: nowrap; min-height: 2.8rem; min-width: 6.4rem; }
 
 /* --- Calendrier de suivi --- */
 

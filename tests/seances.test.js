@@ -62,3 +62,13 @@ test('circuit de 6 exercices créé à partir d\'une séance vide = même durée
   assert.equal(normaliserSeance(s).exercices.length, 6);
   assert.equal(dureeSeance(normaliserSeance(s)), dureeSeance(depuisModele('circuit-6')));
 });
+
+test('jeu de sons : Bips par défaut, un jeu inconnu devient Bips, « Dupliquer » le garde', () => {
+  assert.equal(seanceVide().sons, 'bips');
+  assert.equal(depuisModele('tabata').sons, 'bips');
+  assert.equal(normaliserSeance({ nom: 'Ancienne' }).sons, 'bips'); // séance d'avant la 0.6
+  assert.equal(normaliserSeance({ nom: 'X', sons: 'gong' }).sons, 'bips');
+  const cloche = normaliserSeance({ ...depuisModele('tabata'), sons: 'cloche' });
+  assert.equal(cloche.sons, 'cloche');
+  assert.equal(dupliquer(cloche).sons, 'cloche');
+});

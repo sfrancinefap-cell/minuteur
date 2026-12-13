@@ -92,7 +92,12 @@ export function lireFichierImporte(texte) {
 //    Chaque séance de l'appareil ne compte qu'une fois : si le fichier contient
 //    deux séances identiques, l'appareil en aura deux aussi ;
 // 3. sinon, elle est ajoutée.
-const contenu = ({ id, ...reste }) => JSON.stringify(reste);
+// Contenu d'une séance sans son identifiant, sous une forme unique (ordre des champs,
+// jeu de sons absent = Bips) : deux séances identiques donnent le même texte.
+const contenu = (s) => {
+  const { id, ...reste } = normaliserSeance(s);
+  return JSON.stringify(reste);
+};
 
 export function fusionnerSeances(existantes, importees) {
   const seances = existantes.slice();

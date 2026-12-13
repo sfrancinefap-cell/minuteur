@@ -1,5 +1,6 @@
 // Interface du minuteur : liste des séances, éditeur, séance en cours, réglages.
 import * as audio from './audio.js';
+import { JEUX, jeuParId } from './sons.js';
 import * as stockage from './stockage.js';
 import { enregistrer, enregistrementPossible } from './enregistrement.js';
 import { creerSauvegarde, lireFichierImporte, fusionnerSeances, nomFichierSauvegarde, dateLisible } from './sauvegarde.js';
@@ -107,6 +108,7 @@ async function demarrerSeance(seanceChoisie) {
   const pret = audio.activer(); // dans le geste de l'utilisateur : iOS l'exige
   demanderVerrouEcran();
   const choisie = normaliserSeance(seanceChoisie);
+  audio.choisirJeu(choisie.sons);
   const phases = construirePhases(choisie);
   seance = {
     phases,
@@ -179,7 +181,7 @@ function jouer(ev, quand) {
   } else if (ev.type === 'fin') {
     voix = audio.annoncer(ev.voix, audio.sonFin(quand) + 0.05);
   }
-  journal.push({ t: ev.t, type: ev.type, voix });
+  journal.push({ t: ev.t, type: ev.type, voix, jeu: audio.jeuActuel() });
   if (journal.length > 2000) journal.shift();
 }
 
@@ -353,6 +355,7 @@ async function testerSon(idMessage) {
     return;
   }
   const t = audio.maintenant() + 0.1;
+  audio.choisirJeu('bips'); // le test du son garde les Bips ; chaque séance remet son propre jeu
   audio.bip(t);
   const voix = audio.annoncer(['travail'], t + 0.4);
   if (voix.length) message(idMessage, 'Bip puis « Travail ». La musique doit continuer.', 'ok');
@@ -772,8 +775,11 @@ const champGlobal = (champ) => $('ecran-editeur').querySelector(`.reglage-global
 
 function ouvrirEditeur(s, nouvelle) {
   brouillon = JSON.parse(JSON.stringify(s));
+  brouillon.sons = jeuParId(brouillon.sons).id;
   brouillonNouveau = nouvelle;
   brouillonInitial = JSON.stringify(brouillon);
+  arreterEcouteJeu();
+  $('ed-sons').value = brouillon.sons;
   $('ed-titre').textContent = nouvelle ? 'Nouvelle séance' : 'Modifier';
   $('ed-nom').value = brouillon.nom;
   for (const champ of ['preparation', 'tours', 'reposEntreTours']) champGlobal(champ).value = String(brouillon[champ]);
@@ -924,6 +930,7 @@ function enregistrerEditeur() {
     message('message-editeur', "Terminez d'abord l'enregistrement de la voix.", 'erreur');
     return;
   }
+  arreterEcouteJeu();
   brouillon.nom = $('ed-nom').value;
   const s = normaliserSeance(brouillon);
   const i = seances.findIndex((x) => x.id === s.id);
@@ -941,12 +948,43 @@ function annulerEditeur() {
   brouillon.nom = $('ed-nom').value;
   const modifie = brouillonNouveau || JSON.stringify(brouillon) !== brouillonInitial;
   if (modifie && !confirm(brouillonNouveau ? 'Abandonner cette nouvelle séance ?' : 'Abandonner les modifications ?')) return;
+  arreterEcouteJeu();
   brouillon = null;
   afficherEcran('accueil');
 }
 
+// Bouton « Écouter » du jeu de sons : joue la démonstration ; second appui = arrêt.
+let finEcouteJeu = null;
+
+function arreterEcouteJeu() {
+  if (!finEcouteJeu) return;
+  clearTimeout(finEcouteJeu);
+  finEcouteJeu = null;
+  audio.toutArreter();
+  $('ed-ecouter-sons').textContent = '▶ Écouter';
+}
+
+async function ecouterJeu() {
+  if (finEcouteJeu) return void arreterEcouteJeu();
+  const pret = audio.activer(); // dans le geste de l'utilisateur
+  try { await pret; } catch (e) { return; }
+  const duree = audio.ecouterJeu(brouillon.sons);
+  $('ed-ecouter-sons').textContent = '■ Arrêter';
+  finEcouteJeu = setTimeout(() => {
+    finEcouteJeu = null;
+    $('ed-ecouter-sons').textContent = '▶ Écouter';
+  }, duree * 1000);
+}
+
 function initialiserEditeur() {
   const ecran = $('ecran-editeur');
+  const choixSons = $('ed-sons');
+  choixSons.replaceChildren(...JEUX.map((j) => new Option(j.nom, j.id)));
+  choixSons.addEventListener('change', () => {
+    arreterEcouteJeu();
+    brouillon.sons = jeuParId(choixSons.value).id;
+  });
+  $('ed-ecouter-sons').addEventListener('click', ecouterJeu);
   $('ed-nom').addEventListener('input', () => { brouillon.nom = $('ed-nom').value; });
   ecran.addEventListener('input', (e) => {
     if (e.target.dataset && e.target.dataset.champ) majChamp(e.target, false);
@@ -1093,7 +1131,7 @@ function initialiser() {
   window.addEventListener('pagehide', quitterApp);
 
   if (new URLSearchParams(location.search).has('test')) {
-    window.minuteurTest = { journal, chrono, etat: () => seance && etatA(seance.phases, chrono.ecoule()), seances: () => seances, historique: () => historique };
+    window.minuteurTest = { journal, chrono, etat: () => seance && etatA(seance.phases, chrono.ecoule()), seances: () => seances, historique: () => historique, jeu: () => audio.jeuActuel() };
   }
 
   chargerVoix();

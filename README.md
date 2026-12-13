@@ -6,7 +6,9 @@ HTML, CSS et JavaScript, sans framework, sans dépendance, sans compte, sans sta
 - Les séances, le calendrier de suivi, les voix et les réglages restent sur l'appareil.
 - Calendrier de suivi (`js/historique.js`) : chaque séance terminée s'inscrit toute seule ;
   une séance arrêtée aussi, après au moins une minute (temps réel, pauses exclues).
-- Les bips et les annonces passent par Web Audio, avec une session audio `ambient`
+- Jeux de sons (`js/sons.js`) : Bips, Cloche de ring, Sifflet, Bois, Marimba, Rétro, un par séance.
+  Tous synthétisés par l'app : aucun fichier son.
+- Les sons et les annonces passent par Web Audio, avec une session audio `ambient`
   (ou `transient`), pour se mélanger à la musique sans l'interrompre.
 - Le temps est calculé à partir d'horodatages (`js/moteur.js`), jamais en décrémentant un compteur.
 

@@ -1,4 +1,4 @@
-// Moteur audio unique : bips synthétisés et annonces préenregistrées.
+// Moteur audio unique : sons synthétisés (jeu choisi pour la séance) et annonces préenregistrées.
 //
 // Tout passe par Web Audio, pour que la musique (Spotify…) continue :
 // - la session audio est réglée sur « ambient » (ou « transient », pour comparer),
@@ -7,6 +7,7 @@
 //   sur iPhone, ils peuvent couper la musique.
 
 import { voixJouables } from './moteur.js';
+import { jeuParId, instancierJeu, jouerDemo, JEU_DEFAUT } from './sons.js';
 
 const CIBLE_RMS = 0.3; // niveau moyen visé pour chaque voix (même niveau pour toutes)
 const PIC_MAX = 1.2; // au-delà, le limiteur de sortie prend le relais
@@ -14,6 +15,8 @@ const PAUSE_ENTRE_VOIX = 0.08; // secondes
 
 let ctx = null;
 let sortie = null; // gain = « volume des signaux »
+let idJeu = JEU_DEFAUT; // jeu de sons de la séance
+const instances = new Map(); // id du jeu → jeu prêt pour le contexte audio
 let volume = 1;
 let modeSession = 'ambient';
 let finDesVoix = 0; // instant (horloge audio) où la dernière annonce se termine
@@ -70,7 +73,7 @@ export function activer() {
     ctx = new Contexte({ latencyHint: 'interactive' });
     // Limiteur : évite la saturation quand le volume des signaux est poussé.
     const limiteur = ctx.createDynamicsCompressor();
-    limiteur.threshold.value = -3;
+    limiteur.threshold.value = -1;
     limiteur.knee.value = 0;
     limiteur.ratio.value = 20;
     limiteur.attack.value = 0.002;
@@ -78,7 +81,13 @@ export function activer() {
     sortie = ctx.createGain();
     sortie.gain.value = volume;
     sortie.connect(limiteur);
-    limiteur.connect(ctx.destination);
+    // Écrêtage doux de sécurité : les attaques très brèves qui passent le limiteur
+    // sont arrondies au lieu de grésiller.
+    const doux = ctx.createWaveShaper();
+    doux.curve = courbeDouce();
+    doux.oversample = '4x';
+    limiteur.connect(doux);
+    doux.connect(ctx.destination);
   }
   return ctx.state === 'running' ? Promise.resolve() : ctx.resume();
 }
@@ -100,56 +109,50 @@ export function toutArreter() {
   finDesVoix = 0;
 }
 
-// Une note : onde carrée (perçante) + sinusoïde (corps), enveloppe sans clic.
-function note(frequence, debut, duree, niveau = 0.8) {
-  const enveloppe = ctx.createGain();
-  enveloppe.gain.setValueAtTime(0, debut);
-  enveloppe.gain.linearRampToValueAtTime(niveau, debut + 0.005);
-  enveloppe.gain.setValueAtTime(niveau, debut + duree - 0.03);
-  enveloppe.gain.linearRampToValueAtTime(0, debut + duree);
-  enveloppe.connect(sortie);
-  for (const [forme, part] of [['square', 0.35], ['sine', 0.65]]) {
-    const osc = ctx.createOscillator();
-    osc.type = forme;
-    osc.frequency.value = frequence;
-    const g = ctx.createGain();
-    g.gain.value = part;
-    osc.connect(g).connect(enveloppe);
-    osc.start(debut);
-    osc.stop(debut + duree + 0.02);
-    suivre(osc);
+// Linéaire jusqu'à 0,8, puis arrondi progressif jusqu'à 0,98 (jamais au-delà).
+export function courbeDouce(n = 4096) {
+  const courbe = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    const ax = Math.abs(x);
+    courbe[i] = Math.sign(x) * (ax <= 0.8 ? ax : 0.8 + 0.18 * Math.tanh((ax - 0.8) / 0.18));
   }
+  return courbe;
 }
 
-// Bip court des 3 dernières secondes.
+// --- Jeux de sons -------------------------------------------------------------
+
+function instance(id) {
+  if (!instances.has(id)) instances.set(id, instancierJeu(id, ctx, sortie, suivre));
+  return instances.get(id);
+}
+
+// Jeu de sons de la séance (« bips » si inconnu).
+export function choisirJeu(id) {
+  idJeu = jeuParId(id).id;
+}
+
+export const jeuActuel = () => idJeu;
+
+// Son des 3 dernières secondes.
 export function bip(debut) {
-  note(880, debut, 0.12);
+  instance(idJeu).decompte(debut);
 }
 
 // Son de changement de phase, différent selon la phase qui commence.
-// Renvoie l'instant où il se termine.
+// Renvoie l'instant où l'annonce peut commencer.
 export function sonPhase(phase, debut) {
-  if (phase === 'travail') {
-    note(1320, debut, 0.14);
-    note(1760, debut + 0.16, 0.34);
-    return debut + 0.5;
-  }
-  if (phase === 'preparation') {
-    note(1320, debut, 0.3);
-    return debut + 0.3;
-  }
-  // repos et repos entre tours : deux notes descendantes
-  note(1175, debut, 0.14);
-  note(784, debut + 0.16, 0.34);
-  return debut + 0.5;
+  return instance(idJeu).phase(phase, debut);
 }
 
-// Son de fin : trois notes montantes.
+// Son de fin. Renvoie l'instant où « Terminé » peut commencer.
 export function sonFin(debut) {
-  note(1047, debut, 0.15);
-  note(1319, debut + 0.17, 0.15);
-  note(1568, debut + 0.34, 0.5);
-  return debut + 0.84;
+  return instance(idJeu).fin(debut);
+}
+
+// Bouton « Écouter » de l'éditeur : démonstration d'un jeu. Renvoie sa durée (s).
+export function ecouterJeu(id) {
+  return jouerDemo(instance(jeuParId(id).id), ctx.currentTime + 0.1);
 }
 
 export const voixDisponible = (cle) => tamponsParCle.has(cle);

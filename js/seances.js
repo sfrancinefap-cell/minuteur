@@ -1,6 +1,7 @@
 // Séances : création, copie et contrôle des valeurs (calculs purs, testables).
 import { MODELES } from './modeles.js';
 import { construirePhases, dureeTotale, formatMinutes } from './moteur.js';
+import { IDS_JEUX, JEU_DEFAUT } from './sons.js';
 
 export const LIMITE_SECONDES = 3600;
 export const LIMITE_TOURS = 99;
@@ -31,6 +32,7 @@ export function normaliserSeance(s) {
     preparation: entier(source.preparation, 0, LIMITE_SECONDES, 10),
     tours: entier(source.tours, 1, LIMITE_TOURS, 1),
     reposEntreTours: entier(source.reposEntreTours, 0, LIMITE_SECONDES, 0),
+    sons: IDS_JEUX.includes(source.sons) ? source.sons : JEU_DEFAUT, // jeu de sons ; absent = Bips
     exercices,
   };
 }
@@ -38,12 +40,12 @@ export function normaliserSeance(s) {
 const copie = (s) => JSON.parse(JSON.stringify(s));
 
 export function seanceVide() {
-  return { id: nouvelId(), nom: '', preparation: 10, tours: 3, reposEntreTours: 0, exercices: [{ nom: '', effort: 40, repos: 20 }] };
+  return { id: nouvelId(), nom: '', preparation: 10, tours: 3, reposEntreTours: 0, sons: JEU_DEFAUT, exercices: [{ nom: '', effort: 40, repos: 20 }] };
 }
 
 export function depuisModele(idModele) {
   const modele = MODELES.find((m) => m.id === idModele);
-  return { ...copie(modele), id: nouvelId() };
+  return { ...copie(modele), id: nouvelId(), sons: JEU_DEFAUT };
 }
 
 export function seancesInitiales() {

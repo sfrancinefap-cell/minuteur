@@ -107,3 +107,25 @@ test('calendrier : inclus dans la sauvegarde ; une sauvegarde 0.3 (sans calendri
   delete ancienne.historique;
   assert.deepEqual(lireFichierImporte(JSON.stringify(ancienne)).historique, []);
 });
+
+test('jeu de sons : gardé par la sauvegarde ; une ancienne sauvegarde donne les Bips, sans doublon', () => {
+  const [tabata, hiit] = seancesInitiales();
+  const cloche = { ...tabata, sons: 'cloche' };
+  const lu = lireFichierImporte(JSON.stringify(creerSauvegarde([cloche, hiit], [], '0.6.0')));
+  assert.deepEqual(lu.seances.map((s) => s.sons), ['cloche', 'bips']);
+
+  // Fichier 0.5 : séances sans jeu de sons
+  const ancien = { ...hiit };
+  delete ancien.sons;
+  const fichier05 = JSON.stringify({ format: 'minuteur-sauvegarde', version: 1, app: '0.5.0', seances: [ancien], sons: [] });
+  const lu05 = lireFichierImporte(fichier05);
+  assert.equal(lu05.seances[0].sons, 'bips');
+  // La même séance, déjà sur l'appareil (avec ou sans le champ), n'est pas recopiée
+  const r = fusionnerSeances([{ ...ancien, id: 'autre' }], lu05.seances);
+  assert.equal(r.ajoutees, 0);
+  assert.equal(r.seances.length, 1);
+  // Changer seulement le jeu de sons est bien une mise à jour
+  const r2 = fusionnerSeances([hiit], [{ ...hiit, sons: 'sifflet' }]);
+  assert.equal(r2.remplacees, 1);
+  assert.equal(r2.seances[0].sons, 'sifflet');
+});
