@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Interdit tout contact avec un autre site : ni statistiques, ni publicité, ni ressource externe. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Minuteur">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <title>Minuteur</title>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+  <!-- Accueil -->
+  <main id="ecran-accueil" class="ecran page">
+    <header class="entete">
+      <h1>Minuteur</h1>
+      <button id="btn-reglages" class="btn btn-secondaire" type="button">Réglages</button>
+    </header>
+
+    <div class="alerte" role="note">
+      <p class="alerte-titre">🔕 Mode silencieux = aucun bip</p>
+      <p>Si une cloche barrée apparaît en haut de l'écran, le mode silencieux est activé.
+        Désactivez-le avec le bouton Action (côté gauche de l'iPhone) ou depuis le Centre de contrôle.</p>
+    </div>
+
+    <article class="carte">
+      <h2 id="seance-nom">Tabata</h2>
+      <p id="seance-resume" class="resume"></p>
+      <button id="btn-demarrer" class="btn btn-principal" type="button">Démarrer</button>
+    </article>
+
+    <button id="btn-tester" class="btn btn-secondaire btn-large" type="button">Tester le son (bip + annonce)</button>
+    <p id="message-accueil" class="message" role="status"></p>
+
+    <p class="pied">Version <span class="version"></span></p>
+  </main>
+
+  <!-- Réglages -->
+  <section id="ecran-reglages" class="ecran page" hidden>
+    <header class="entete">
+      <button id="btn-retour-reglages" class="btn btn-secondaire" type="button">‹ Retour</button>
+      <h1>Réglages</h1>
+    </header>
+
+    <section class="bloc">
+      <h2><label for="volume">Volume des signaux</label></h2>
+      <div class="ligne-volume">
+        <input id="volume" type="range" min="0.25" max="3" step="0.05">
+        <output id="volume-valeur" for="volume">100 %</output>
+      </div>
+      <p class="aide">Volume des bips et des voix par rapport à la musique.
+        Le volume général se règle avec les boutons de l'iPhone.</p>
+    </section>
+
+    <section class="bloc">
+      <h2>Mélange avec la musique</h2>
+      <div class="choix">
+        <label><input type="radio" name="mode" value="ambient"> ambient</label>
+        <label><input type="radio" name="mode" value="transient"> transient</label>
+      </div>
+      <p class="aide">Les deux modes doivent laisser la musique jouer. Comparez-les avec « Tester le son ».</p>
+      <p id="info-session" class="aide"></p>
+    </section>
+
+    <section class="bloc">
+      <h2>Voix</h2>
+      <p id="voix-etat">Aucune voix importée.</p>
+      <label class="btn btn-secondaire btn-large" for="fichier-voix">Importer le fichier de voix</label>
+      <input id="fichier-voix" class="invisible" type="file">
+      <p id="message-voix" class="message" role="status"></p>
+      <p class="aide">Importez toujours depuis l'app installée sur l'écran d'accueil :
+        elle ne partage pas ses données avec Safari.</p>
+    </section>
+
+    <button id="btn-tester-reglages" class="btn btn-secondaire btn-large" type="button">Tester le son (bip + annonce)</button>
+    <p id="message-reglages" class="message" role="status"></p>
+
+    <p class="pied">Version <span class="version"></span></p>
+  </section>
+
+  <!-- Séance en cours -->
+  <section id="ecran-seance" class="ecran seance" hidden data-phase="preparation">
+    <div class="s-haut">
+      <span id="s-libelle" class="s-libelle"></span>
+      <span id="s-tour" class="s-tour"></span>
+    </div>
+    <div id="s-chiffres" class="s-chiffres"></div>
+    <div class="s-infos">
+      <div id="s-ligne1" class="s-ligne1"></div>
+      <div id="s-ligne2" class="s-ligne2"></div>
+      <div class="s-ligne3">
+        <span id="s-reste"></span>
+        <span id="s-temoins" class="s-temoins"></span>
+      </div>
+    </div>
+    <div class="s-commandes">
+      <button id="s-precedent" class="s-btn" type="button" aria-label="Précédent">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.5v14H5zM20 5v14L9 12z"/></svg>
+      </button>
+      <button id="s-pause" class="s-btn" type="button" aria-label="Pause">
+        <svg class="icone-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        <svg class="icone-lecture" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+      </button>
+      <button id="s-suivant" class="s-btn" type="button" aria-label="Suivant">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 5H19v14h-2.5zM4 5v14l11-7z"/></svg>
+      </button>
+      <button id="s-arret" class="s-btn s-arret" type="button" aria-label="Arrêt : maintenir appuyé">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
+        <small>maintenir</small>
+      </button>
+      <button id="s-retour" class="s-btn s-retour" type="button" hidden>Retour</button>
+    </div>
+  </section>
+
+</body>
+</html>

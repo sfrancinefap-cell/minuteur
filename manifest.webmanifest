@@ -1,0 +1,10 @@
+{
+  "name": "Minuteur",
+  "short_name": "Minuteur",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

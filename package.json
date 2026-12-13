@@ -1,0 +1,9 @@
+{
+  "name": "minuteur",
+  "private": true,
+  "type": "module",
+  "description": "Minuteur Tabata / HIIT / circuits. Aucune dépendance.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,4 @@
+# Voix personnelles : ne jamais publier (licence macOS)
+voix-minuteur*.json
+*.wav
+.DS_Store

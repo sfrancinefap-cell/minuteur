@@ -1,0 +1,243 @@
+// Moteur audio unique : bips synthétisés et annonces préenregistrées.
+//
+// Tout passe par Web Audio, pour que la musique (Spotify…) continue :
+// - la session audio est réglée sur « ambient » (ou « transient », pour comparer),
+//   deux modes qui se mélangent aux autres apps au lieu de les interrompre ;
+// - aucune synthèse vocale du navigateur, aucun lecteur multimédia de page :
+//   sur iPhone, ils peuvent couper la musique.
+
+import { voixJouables } from './moteur.js';
+
+const CIBLE_RMS = 0.3; // niveau moyen visé pour chaque voix (même niveau pour toutes)
+const PIC_MAX = 1.2; // au-delà, le limiteur de sortie prend le relais
+const PAUSE_ENTRE_VOIX = 0.08; // secondes
+
+let ctx = null;
+let sortie = null; // gain = « volume des signaux »
+let volume = 1;
+let modeSession = 'ambient';
+let finDesVoix = 0; // instant (horloge audio) où la dernière annonce se termine
+const sourcesActives = new Set();
+const tamponsParId = new Map(); // id stocké → AudioBuffer normalisé
+let tamponsParCle = new Map(); // clé (« travail », « ex-squats »…) → AudioBuffer
+
+export const sessionAudioDisponible = () => typeof navigator !== 'undefined' && 'audioSession' in navigator;
+
+function appliquerSession() {
+  if (!sessionAudioDisponible()) return;
+  try {
+    navigator.audioSession.type = modeSession;
+  } catch (e) {
+    console.warn('Session audio', e);
+  }
+}
+
+export function reglerMode(mode) {
+  modeSession = mode === 'transient' ? 'transient' : 'ambient';
+  if (ctx && ctx.state === 'running') ctx.suspend(); // le nouveau mode s'applique au prochain son
+  appliquerSession();
+}
+
+export function reglerVolume(v) {
+  volume = v;
+  if (sortie) sortie.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+}
+
+// À appeler directement dans un geste de l'utilisateur (appui sur un bouton) :
+// iOS n'autorise le son qu'à cette condition. Renvoie une promesse.
+export function activer() {
+  appliquerSession();
+  if (!ctx) {
+    const Contexte = window.AudioContext || window.webkitAudioContext;
+    ctx = new Contexte({ latencyHint: 'interactive' });
+    // Limiteur : évite la saturation quand le volume des signaux est poussé.
+    const limiteur = ctx.createDynamicsCompressor();
+    limiteur.threshold.value = -3;
+    limiteur.knee.value = 0;
+    limiteur.ratio.value = 20;
+    limiteur.attack.value = 0.002;
+    limiteur.release.value = 0.1;
+    sortie = ctx.createGain();
+    sortie.gain.value = volume;
+    sortie.connect(limiteur);
+    limiteur.connect(ctx.destination);
+  }
+  return ctx.state === 'running' ? Promise.resolve() : ctx.resume();
+}
+
+export const actif = () => !!ctx && ctx.state === 'running';
+export const maintenant = () => (ctx ? ctx.currentTime : 0);
+
+function suivre(source) {
+  sourcesActives.add(source);
+  source.onended = () => sourcesActives.delete(source);
+}
+
+// Coupe tous les sons programmés (pause, Suivant, Précédent, Arrêt).
+export function toutArreter() {
+  for (const s of sourcesActives) {
+    try { s.stop(); } catch (e) { /* déjà arrêté */ }
+  }
+  sourcesActives.clear();
+  finDesVoix = 0;
+}
+
+// Une note : onde carrée (perçante) + sinusoïde (corps), enveloppe sans clic.
+function note(frequence, debut, duree, niveau = 0.8) {
+  const enveloppe = ctx.createGain();
+  enveloppe.gain.setValueAtTime(0, debut);
+  enveloppe.gain.linearRampToValueAtTime(niveau, debut + 0.005);
+  enveloppe.gain.setValueAtTime(niveau, debut + duree - 0.03);
+  enveloppe.gain.linearRampToValueAtTime(0, debut + duree);
+  enveloppe.connect(sortie);
+  for (const [forme, part] of [['square', 0.35], ['sine', 0.65]]) {
+    const osc = ctx.createOscillator();
+    osc.type = forme;
+    osc.frequency.value = frequence;
+    const g = ctx.createGain();
+    g.gain.value = part;
+    osc.connect(g).connect(enveloppe);
+    osc.start(debut);
+    osc.stop(debut + duree + 0.02);
+    suivre(osc);
+  }
+}
+
+// Bip court des 3 dernières secondes.
+export function bip(debut) {
+  note(880, debut, 0.12);
+}
+
+// Son de changement de phase, différent selon la phase qui commence.
+// Renvoie l'instant où il se termine.
+export function sonPhase(phase, debut) {
+  if (phase === 'travail') {
+    note(1320, debut, 0.14);
+    note(1760, debut + 0.16, 0.34);
+    return debut + 0.5;
+  }
+  if (phase === 'preparation') {
+    note(1320, debut, 0.3);
+    return debut + 0.3;
+  }
+  // repos et repos entre tours : deux notes descendantes
+  note(1175, debut, 0.14);
+  note(784, debut + 0.16, 0.34);
+  return debut + 0.5;
+}
+
+// Son de fin : trois notes montantes.
+export function sonFin(debut) {
+  note(1047, debut, 0.15);
+  note(1319, debut + 0.17, 0.15);
+  note(1568, debut + 0.34, 0.5);
+  return debut + 0.84;
+}
+
+export const voixDisponible = (cle) => tamponsParCle.has(cle);
+
+// Joue une annonce (liste de clés) à partir de l'instant donné, à la suite de la
+// précédente si elle n'est pas finie. Les voix absentes sont ignorées.
+// Renvoie la liste des voix réellement jouées.
+export function annoncer(cles, debut) {
+  const liste = voixJouables(cles, voixDisponible);
+  let t = Math.max(debut, finDesVoix);
+  for (const cle of liste) {
+    const source = ctx.createBufferSource();
+    source.buffer = tamponsParCle.get(cle);
+    source.connect(sortie);
+    source.start(t);
+    suivre(source);
+    t += source.buffer.duration + PAUSE_ENTRE_VOIX;
+  }
+  if (liste.length) finDesVoix = t;
+  return liste;
+}
+
+// --- Préparation des voix ---------------------------------------------------
+
+// Normalisation d'un enregistrement (calcul pur, testable) :
+// 1) retire les silences au début et à la fin ;
+// 2) amène le niveau moyen à CIBLE_RMS, sans dépasser PIC_MAX.
+export function normaliserEchantillons(mono, frequence) {
+  let pic = 0;
+  for (let i = 0; i < mono.length; i++) pic = Math.max(pic, Math.abs(mono[i]));
+  if (pic < 1e-4) return null; // silence complet
+  const seuil = pic * 0.05;
+  let debut = 0;
+  while (debut < mono.length && Math.abs(mono[debut]) < seuil) debut++;
+  let fin = mono.length - 1;
+  while (fin > debut && Math.abs(mono[fin]) < seuil) fin--;
+  const marge = Math.round(0.02 * frequence);
+  debut = Math.max(0, debut - marge);
+  fin = Math.min(mono.length - 1, fin + marge);
+
+  let somme = 0;
+  let compte = 0;
+  for (let i = debut; i <= fin; i++) {
+    if (Math.abs(mono[i]) > seuil) {
+      somme += mono[i] * mono[i];
+      compte++;
+    }
+  }
+  const rms = Math.sqrt(somme / Math.max(1, compte));
+  const gain = Math.min(CIBLE_RMS / rms, PIC_MAX / pic);
+  const resultat = new Float32Array(fin - debut + 1);
+  for (let i = 0; i < resultat.length; i++) resultat[i] = mono[debut + i] * gain;
+  return resultat;
+}
+
+let contexteDecodage = null;
+
+// Décode un fichier audio (WAV, M4A…) et le normalise.
+// Utilise un contexte « hors ligne » : décoder ne touche pas à la musique.
+async function decoderEtNormaliser(octets) {
+  if (!contexteDecodage) {
+    const Hors = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    contexteDecodage = new Hors(1, 1, 44100);
+  }
+  const decode = await contexteDecodage.decodeAudioData(octets.slice(0));
+  const mono = new Float32Array(decode.length);
+  for (let c = 0; c < decode.numberOfChannels; c++) {
+    const canal = decode.getChannelData(c);
+    for (let i = 0; i < mono.length; i++) mono[i] += canal[i] / decode.numberOfChannels;
+  }
+  const normalise = normaliserEchantillons(mono, decode.sampleRate);
+  if (!normalise) return null;
+  const tampon = new AudioBuffer({ length: normalise.length, numberOfChannels: 1, sampleRate: decode.sampleRate });
+  tampon.copyToChannel(normalise, 0);
+  return tampon;
+}
+
+// Oublie les voix d'une source (avant de les remplacer par un nouvel import).
+export function oublierSource(source) {
+  for (const id of [...tamponsParId.keys()]) if (id.startsWith(source + ':')) tamponsParId.delete(id);
+}
+
+// Prépare les sons stockés : [{ id, source: 'mac' | 'moi', cle, octets }].
+// Vos enregistrements (« moi ») ont priorité sur les voix du Mac.
+// Renvoie le nombre de fichiers illisibles.
+export async function chargerSons(sons) {
+  let illisibles = 0;
+  await Promise.all(sons.map(async (son) => {
+    if (tamponsParId.has(son.id)) return;
+    try {
+      const tampon = await decoderEtNormaliser(son.octets);
+      if (tampon) tamponsParId.set(son.id, tampon);
+      else illisibles++;
+    } catch (e) {
+      illisibles++;
+      console.warn('Voix illisible', son.id, e);
+    }
+  }));
+  const parCle = new Map();
+  for (const source of ['mac', 'moi']) {
+    for (const son of sons) {
+      if (son.source === source && tamponsParId.has(son.id)) parCle.set(son.cle, tamponsParId.get(son.id));
+    }
+  }
+  tamponsParCle = parCle;
+  return illisibles;
+}
+
+export const nombreDeVoix = () => tamponsParCle.size;
