@@ -4,6 +4,10 @@ import * as stockage from './stockage.js';
 import { enregistrer, enregistrementPossible } from './enregistrement.js';
 import { creerSauvegarde, lireFichierImporte, fusionnerSeances, nomFichierSauvegarde, dateLisible } from './sauvegarde.js';
 import { MODELES } from './modeles.js';
+import {
+  aInscrire, creerInscription, normaliserInscription, inscrire, retirer, fusionnerHistorique, cleJour, grilleMois,
+  etatsDesJours, resumeMois, duJour, formatDuree, formatTemps, titreMois, titreJour, heure,
+} from './historique.js';
 import { VERSION } from './version.js';
 import {
   construirePhases, dureeTotale, etatA, secondesAffichees, formatMinutes, effortSuivant,
@@ -12,7 +16,7 @@ import {
 } from './moteur.js';
 import {
   normaliserSeance, seanceVide, depuisModele, seancesInitiales, dupliquer, dureeSeance, resumeSeance,
-  LIMITE_SECONDES, LIMITE_TOURS,
+  nouvelId, LIMITE_SECONDES, LIMITE_TOURS,
 } from './seances.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +36,7 @@ const LIBELLES = {
 let reglages = stockage.lireReglages();
 let seances = []; // séances enregistrées sur l'appareil
 let sonsStockes = []; // voix du Mac et vos enregistrements
+let historique = stockage.lireHistorique().map(normaliserInscription).filter(Boolean); // calendrier de suivi
 const chrono = new Chrono();
 let seance = null; // { phases, evenements, prochain, termine, toursTotal }
 let verrouEcran = null;
@@ -47,7 +52,7 @@ function message(id, texte, type = '') {
 }
 
 function afficherEcran(nom) {
-  for (const id of ['ecran-accueil', 'ecran-editeur', 'ecran-reglages', 'ecran-seance']) $(id).hidden = id !== 'ecran-' + nom;
+  for (const id of ['ecran-accueil', 'ecran-editeur', 'ecran-reglages', 'ecran-suivi', 'ecran-seance']) $(id).hidden = id !== 'ecran-' + nom;
   window.scrollTo(0, 0);
 }
 
@@ -110,6 +115,11 @@ async function demarrerSeance(seanceChoisie) {
     termine: false,
     toursTotal: nombreDeTours(phases),
     nbExercices: choisie.exercices.length,
+    idHistorique: nouvelId(), // une même séance = une seule ligne au calendrier, mise à jour
+    seanceId: choisie.id,
+    nom: choisie.nom,
+    debut: null, // heure de départ réelle
+    inscrite: false,
   };
   majBandeau();
   chrono.arreter();
@@ -120,6 +130,7 @@ async function demarrerSeance(seanceChoisie) {
   try { await pret; } catch (e) { console.warn('Son non activé', e); }
   if (!seance) return; // arrêtée entre-temps
   chrono.demarrer(0);
+  seance.debut = new Date();
   lancerBoucle();
 }
 
@@ -201,7 +212,7 @@ function rendre(etat) {
     majArc(1);
     ecrire('s-prefixe', '');
     ecrire('s-nom', 'Séance terminée');
-    ecrire('s-ligne2', 'Durée : ' + formatMinutes(dureeTotale(seance.phases)));
+    ecrire('s-ligne2', 'Durée : ' + formatMinutes(dureeTotale(seance.phases)) + (seance.inscrite ? ' · inscrite au calendrier' : ''));
     ecrire('s-temoins', '');
     return;
   }
@@ -260,14 +271,38 @@ function aller(cible) {
   }
 }
 
+// Calendrier : inscrit (ou met à jour) la séance en cours. Le temps fait est le
+// temps réellement passé, sans les pauses ; moins d'une minute et pas terminée : rien.
+function inscrireSeance(terminee) {
+  if (!seance || !seance.debut) return;
+  const faitMs = chrono.tempsActif();
+  if (!aInscrire(faitMs, terminee)) return;
+  historique = inscrire(historique, creerInscription({
+    id: seance.idHistorique, seanceId: seance.seanceId, nom: seance.nom, debut: seance.debut,
+    prevueMs: dureeTotale(seance.phases), faitMs, terminee,
+  }));
+  stockage.ecrireHistorique(historique);
+  seance.inscrite = true;
+}
+
+// Quitter l'app pendant une séance : pause, et inscription provisoire (si iOS
+// ferme l'app, la séance reste au calendrier ; elle est mise à jour au retour).
+function quitterApp() {
+  if (!seance || seance.termine) return;
+  mettreEnPause();
+  inscrireSeance(false);
+}
+
 function terminer() {
   seance.termine = true;
+  inscrireSeance(true);
   boutonsSeance(true);
   rendre(etatA(seance.phases, dureeTotale(seance.phases)));
   libererVerrouEcran();
 }
 
 function arreterSeance() {
+  if (seance && !seance.termine) inscrireSeance(false);
   audio.toutArreter();
   chrono.arreter();
   seance = null;
@@ -371,6 +406,10 @@ async function importerFichier(fichier, idMessage) {
       seances = bilan.seances;
       enregistrerSeances();
       afficherListe();
+      const calendrier = fusionnerHistorique(historique, lu.historique);
+      historique = calendrier.historique;
+      stockage.ecrireHistorique(historique);
+      bilan.calendrier = lu.historique.length ? ` ${calendrier.ajoutees} ajoutée(s) au calendrier,` : '';
     }
     if (lu.voixSysteme) reglages.voixSysteme = lu.voixSysteme;
     stockage.ecrireReglages(reglages);
@@ -383,7 +422,7 @@ async function importerFichier(fichier, idMessage) {
       const ajout = bilan.ajoutees
         ? `Ajoutée(s) : ${bilan.nomsAjoutes.map((n) => `« ${n} »`).join(', ')}.`
         : 'Aucune nouvelle séance : celles du fichier étaient déjà là.';
-      texte = `✓ Sauvegarde${quand ? ' du ' + quand : ''}. ${ajout} ${bilan.remplacees} mise(s) à jour, ${voix} importées.`;
+      texte = `✓ Sauvegarde${quand ? ' du ' + quand : ''}. ${ajout} ${bilan.remplacees} mise(s) à jour,${bilan.calendrier} ${voix} importées.`;
     }
     message(idMessage, texte + (illisibles ? ` ${illisibles} illisible(s).` : ''), illisibles ? 'erreur' : 'ok');
   } catch (e) {
@@ -397,9 +436,9 @@ async function importerFichier(fichier, idMessage) {
 // Tout est préparé sans attendre, pour rester dans le geste de l'utilisateur.
 function exporter() {
   const nom = nomFichierSauvegarde();
-  const contenu = JSON.stringify(creerSauvegarde(seances, sonsStockes, VERSION, reglages.voixSysteme || ''));
+  const contenu = JSON.stringify(creerSauvegarde(seances, sonsStockes, VERSION, reglages.voixSysteme || '', new Date(), historique));
   const fichier = new File([contenu], nom, { type: 'application/json' });
-  const resume = `${seances.length} séance(s), ${sonsStockes.length} voix`;
+  const resume = `${seances.length} séance(s), ${historique.length} au calendrier, ${sonsStockes.length} voix`;
   const tactile = window.matchMedia('(pointer: coarse)').matches;
   if (tactile && navigator.canShare && navigator.canShare({ files: [fichier] })) {
     navigator.share({ files: [fichier] })
@@ -554,6 +593,135 @@ function initialiserListe() {
     $('choix-nouvelle').hidden = true;
     $('btn-nouvelle').setAttribute('aria-expanded', 'false');
     ouvrirEditeur(b.dataset.id ? depuisModele(b.dataset.id) : seanceVide(), true);
+  });
+}
+
+// --- Calendrier de suivi -----------------------------------------------------
+
+let moisAffiche = null; // { annee, mois (0 à 11) }
+let jourChoisi = null; // « AAAA-MM-JJ »
+
+function ouvrirSuivi() {
+  const maintenant = new Date();
+  moisAffiche = { annee: maintenant.getFullYear(), mois: maintenant.getMonth() };
+  jourChoisi = cleJour(maintenant);
+  message('message-suivi', '');
+  afficherEcran('suivi');
+  afficherSuivi();
+}
+
+function changerMois(decalage) {
+  const d = new Date(moisAffiche.annee, moisAffiche.mois + decalage, 1);
+  moisAffiche = { annee: d.getFullYear(), mois: d.getMonth() };
+  const maintenant = new Date();
+  const moisCourant = maintenant.getFullYear() === moisAffiche.annee && maintenant.getMonth() === moisAffiche.mois;
+  jourChoisi = moisCourant ? cleJour(maintenant) : null;
+  message('message-suivi', '');
+  afficherSuivi();
+}
+
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+function afficherSuivi() {
+  const { annee, mois } = moisAffiche;
+  $('mois-titre').textContent = titreMois(annee, mois);
+  const resume = resumeMois(historique, annee, mois);
+  $('mois-nombre').textContent = String(resume.nombre);
+  $('mois-nombre-texte').textContent = resume.nombre > 1 ? 'séances' : 'séance';
+  $('mois-duree').textContent = formatDuree(resume.fait);
+
+  const etats = etatsDesJours(historique);
+  const aujourdhui = cleJour(new Date());
+  $('grille-jours').replaceChildren(...grilleMois(annee, mois).map((c) => {
+    const nombre = document.createElement('span');
+    nombre.textContent = String(c.jour);
+    if (!c.dansLeMois) {
+      const vide = document.createElement('span');
+      vide.className = 'jour hors';
+      vide.setAttribute('aria-hidden', 'true');
+      vide.append(nombre);
+      return vide;
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'jour';
+    b.dataset.cle = c.cle;
+    const etat = etats.get(c.cle);
+    if (etat) b.classList.add(etat);
+    if (c.cle === aujourdhui) b.classList.add('aujourdhui');
+    if (c.cle === jourChoisi) b.classList.add('choisi');
+    b.setAttribute('aria-pressed', String(c.cle === jourChoisi));
+    const n = duJour(historique, c.cle).length;
+    b.setAttribute('aria-label', titreJour(c.cle) + (n ? ' : ' + pluriel(n, 'séance') : ''));
+    b.append(nombre);
+    return b;
+  }));
+
+  const liste = jourChoisi ? duJour(historique, jourChoisi) : [];
+  $('jour-titre').hidden = !jourChoisi;
+  $('jour-titre').textContent = jourChoisi ? titreJour(jourChoisi) : '';
+  $('jour-vide').textContent = !jourChoisi ? 'Touchez un jour pour voir le détail.' : liste.length ? '' : 'Aucune séance ce jour-là.';
+  $('jour-liste').replaceChildren(...liste.map(ligneSuivi));
+}
+
+function ligneSuivi(x) {
+  const li = document.createElement('li');
+  li.className = 'ligne-suivi';
+  li.dataset.id = x.id;
+  const tete = document.createElement('button');
+  tete.type = 'button';
+  tete.className = 'ligne-tete';
+  tete.setAttribute('aria-expanded', 'false');
+  const h = document.createElement('span');
+  h.className = 'l-heure';
+  h.textContent = heure(x.debut);
+  const nom = document.createElement('span');
+  nom.className = 'l-nom';
+  nom.textContent = x.nom;
+  const temps = document.createElement('small');
+  temps.textContent = x.terminee ? formatTemps(x.fait) : `${formatTemps(x.fait)} sur ${formatTemps(x.prevue)}`;
+  nom.append(temps);
+  const etat = document.createElement('span');
+  etat.className = 'l-etat ' + (x.terminee ? 'terminee' : 'arretee');
+  etat.textContent = x.terminee ? '✓ terminée' : 'arrêtée';
+  tete.append(h, nom, etat);
+  const actions = document.createElement('div');
+  actions.className = 'ligne-actions';
+  actions.hidden = true;
+  const supprimer = bouton('Supprimer du calendrier', 'btn-petit btn-danger', 'retirer-suivi', x.id);
+  actions.append(supprimer);
+  li.append(tete, actions);
+  return li;
+}
+
+function initialiserSuivi() {
+  $('btn-suivi').addEventListener('click', ouvrirSuivi);
+  $('btn-retour-suivi').addEventListener('click', () => afficherEcran('accueil'));
+  $('mois-precedent').addEventListener('click', () => changerMois(-1));
+  $('mois-suivant').addEventListener('click', () => changerMois(1));
+  $('grille-jours').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-cle]');
+    if (!b) return;
+    jourChoisi = b.dataset.cle;
+    message('message-suivi', '');
+    afficherSuivi();
+  });
+  $('jour-liste').addEventListener('click', (e) => {
+    const tete = e.target.closest('.ligne-tete');
+    if (tete) {
+      const ouverte = tete.getAttribute('aria-expanded') === 'true';
+      tete.setAttribute('aria-expanded', String(!ouverte));
+      tete.nextElementSibling.hidden = ouverte;
+      return;
+    }
+    const b = e.target.closest('button[data-action="retirer-suivi"]');
+    if (!b) return;
+    const x = historique.find((y) => y.id === b.dataset.id);
+    if (!x || !confirm(`Retirer « ${x.nom} » de ${heure(x.debut)} du calendrier ?`)) return;
+    historique = retirer(historique, x.id);
+    stockage.ecrireHistorique(historique);
+    afficherSuivi();
+    message('message-suivi', `« ${x.nom} » retirée du calendrier.`);
   });
 }
 
@@ -895,6 +1063,7 @@ function initialiser() {
   initialiserAppuiLong();
   initialiserListe();
   initialiserEditeur();
+  initialiserSuivi();
   afficherListe();
 
   $('btn-tester').addEventListener('click', () => testerSon('message-accueil'));
@@ -918,13 +1087,13 @@ function initialiser() {
       if (document.visibilityState === 'visible') chercherMiseAJour();
       return;
     }
-    if (document.visibilityState === 'hidden') mettreEnPause();
+    if (document.visibilityState === 'hidden') quitterApp();
     else if (!seance.termine) demanderVerrouEcran();
   });
-  window.addEventListener('pagehide', mettreEnPause);
+  window.addEventListener('pagehide', quitterApp);
 
   if (new URLSearchParams(location.search).has('test')) {
-    window.minuteurTest = { journal, chrono, etat: () => seance && etatA(seance.phases, chrono.ecoule()), seances: () => seances };
+    window.minuteurTest = { journal, chrono, etat: () => seance && etatA(seance.phases, chrono.ecoule()), seances: () => seances, historique: () => historique };
   }
 
   chargerVoix();

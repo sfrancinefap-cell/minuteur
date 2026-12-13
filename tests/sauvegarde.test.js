@@ -98,3 +98,12 @@ test('import : la date de la sauvegarde est lue', () => {
   const lu = lireFichierImporte(JSON.stringify(creerSauvegarde(seancesInitiales(), [], '0.3.1', '', d)));
   assert.equal(dateLisible(lu.date), '13/12/2026 à 15 h 42');
 });
+
+test('calendrier : inclus dans la sauvegarde ; une sauvegarde 0.3 (sans calendrier) reste lisible', () => {
+  const inscription = { id: 'h1', seanceId: 's1', nom: 'Tabata', debut: new Date(2026, 11, 13, 9).toISOString(), prevue: 240, fait: 240, terminee: true };
+  const avec = lireFichierImporte(JSON.stringify(creerSauvegarde(seancesInitiales(), [], '0.5.0', '', new Date(), [inscription, { id: 'abîmée' }])));
+  assert.deepEqual(avec.historique, [inscription]);
+  const ancienne = creerSauvegarde(seancesInitiales(), [], '0.3.1');
+  delete ancienne.historique;
+  assert.deepEqual(lireFichierImporte(JSON.stringify(ancienne)).historique, []);
+});

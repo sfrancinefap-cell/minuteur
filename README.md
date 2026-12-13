@@ -3,7 +3,9 @@
 Minuteur Tabata / HIIT / circuits, en web app pour iPhone (écran d'accueil) et Mac.
 HTML, CSS et JavaScript, sans framework, sans dépendance, sans compte, sans statistiques.
 
-- Les séances, les voix et les réglages restent sur l'appareil.
+- Les séances, le calendrier de suivi, les voix et les réglages restent sur l'appareil.
+- Calendrier de suivi (`js/historique.js`) : chaque séance terminée s'inscrit toute seule ;
+  une séance arrêtée aussi, après au moins une minute (temps réel, pauses exclues).
 - Les bips et les annonces passent par Web Audio, avec une session audio `ambient`
   (ou `transient`), pour se mélanger à la musique sans l'interrompre.
 - Le temps est calculé à partir d'horodatages (`js/moteur.js`), jamais en décrémentant un compteur.
@@ -16,8 +18,8 @@ les voix du système à un usage personnel. Il ne doit pas être ajouté à ce d
 
 ## Sauvegarde
 
-Réglages > Sauvegarde > Exporter crée `minuteur-sauvegarde-AAAA-MM-JJ.json` (séances,
-voix, enregistrements). Ce fichier est personnel : il ne doit pas être ajouté à ce dépôt.
+Réglages > Sauvegarde > Exporter crée `minuteur-sauvegarde-AAAA-MM-JJ-HHhMM.json` (séances,
+calendrier de suivi, voix, enregistrements). Ce fichier est personnel : il ne doit pas être ajouté à ce dépôt.
 L'import ajoute ou met à jour des séances, sans jamais rien supprimer.
 
 ## Hors ligne et mises à jour

@@ -1,9 +1,10 @@
 // Stockage sur l'appareil uniquement : rien n'est envoyé sur internet.
-// - réglages : stockage local du navigateur ;
+// - réglages, séances, calendrier : stockage local du navigateur ;
 // - sons (voix du Mac, vos enregistrements) : base IndexedDB.
 
 const CLE_REGLAGES = 'minuteur.reglages';
 const CLE_SEANCES = 'minuteur.seances';
+const CLE_HISTORIQUE = 'minuteur.historique';
 const REGLAGES_DEFAUT = { volume: 1, mode: 'ambient' };
 
 export function lireReglages() {
@@ -33,6 +34,21 @@ export function lireSeances() {
 
 export function ecrireSeances(liste) {
   localStorage.setItem(CLE_SEANCES, JSON.stringify(liste));
+}
+
+// Calendrier de suivi : liste des séances faites.
+export function lireHistorique() {
+  try {
+    const liste = JSON.parse(localStorage.getItem(CLE_HISTORIQUE) || '[]');
+    return Array.isArray(liste) ? liste : [];
+  } catch (e) {
+    console.warn('Calendrier illisible', e);
+    return [];
+  }
+}
+
+export function ecrireHistorique(liste) {
+  localStorage.setItem(CLE_HISTORIQUE, JSON.stringify(liste));
 }
 
 let base = null;

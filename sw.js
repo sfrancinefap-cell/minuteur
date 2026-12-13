@@ -5,7 +5,7 @@
 // navigateur voit que ce fichier a changé, télécharge la nouvelle version en
 // contournant le cache, puis l'app propose « Recharger ».
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const CACHE = 'minuteur-' + VERSION;
 const FICHIERS = [
   './',
@@ -15,6 +15,7 @@ const FICHIERS = [
   'js/app.js',
   'js/audio.js',
   'js/enregistrement.js',
+  'js/historique.js',
   'js/modeles.js',
   'js/moteur.js',
   'js/sauvegarde.js',

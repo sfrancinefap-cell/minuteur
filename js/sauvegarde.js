@@ -1,7 +1,8 @@
 // Export et import d'un fichier de sauvegarde (calculs purs, testables).
-// Le fichier contient vos séances, vos enregistrements et les voix du Mac.
+// Le fichier contient vos séances, votre calendrier, vos enregistrements et les voix du Mac.
 // Il est personnel : il ne passe que par vos appareils (AirDrop, Fichiers).
 import { normaliserSeance } from './seances.js';
+import { normaliserInscription } from './historique.js';
 
 export const FORMAT_SAUVEGARDE = 'minuteur-sauvegarde';
 export const FORMAT_VOIX = 'minuteur-voix';
@@ -36,7 +37,7 @@ export function dateLisible(iso) {
   return `${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()} à ${d.getHours()} h ${deux(d.getMinutes())}`;
 }
 
-export function creerSauvegarde(seances, sons, versionApp, voixSysteme = '', date = new Date()) {
+export function creerSauvegarde(seances, sons, versionApp, voixSysteme = '', date = new Date(), historique = []) {
   return {
     format: FORMAT_SAUVEGARDE,
     version: 1,
@@ -44,6 +45,7 @@ export function creerSauvegarde(seances, sons, versionApp, voixSysteme = '', dat
     versionApp,
     voixSysteme,
     seances,
+    historique,
     sons: sons.map((s) => ({ id: s.id, source: s.source, cle: s.cle, texte: s.texte, type: s.type, audio: octetsVersBase64(s.octets) })),
   };
 }
@@ -55,7 +57,7 @@ function sonValide(v) {
 // Lit le contenu d'un fichier importé : fichier de voix (fabriqué sur le Mac)
 // ou sauvegarde. Renvoie { type, seances, sons, voixSysteme } ; lève une
 // erreur si le fichier n'est ni l'un ni l'autre. Pour une sauvegarde, « date »
-// est le moment de l'export.
+// est le moment de l'export ; « historique » (calendrier) est absent avant la 0.5.
 export function lireFichierImporte(texte) {
   let donnees;
   try {
@@ -68,7 +70,7 @@ export function lireFichierImporte(texte) {
       id: 'mac:' + v.cle, source: 'mac', cle: v.cle, texte: String(v.texte || v.cle), type: String(v.type || ''), octets: base64VersOctets(v.audio),
     }));
     if (!sons.length) throw new Error('format');
-    return { type: 'voix', seances: [], sons, voixSysteme: String(donnees.voixSysteme || '') };
+    return { type: 'voix', seances: [], historique: [], sons, voixSysteme: String(donnees.voixSysteme || '') };
   }
   if (donnees?.format === FORMAT_SAUVEGARDE && Array.isArray(donnees.seances) && Array.isArray(donnees.sons)) {
     const sons = donnees.sons.filter((v) => sonValide(v) && (v.source === 'mac' || v.source === 'moi')).map((v) => ({
@@ -76,6 +78,7 @@ export function lireFichierImporte(texte) {
     }));
     return {
       type: 'sauvegarde', seances: donnees.seances.map(normaliserSeance), sons,
+      historique: Array.isArray(donnees.historique) ? donnees.historique.map(normaliserInscription).filter(Boolean) : [],
       voixSysteme: String(donnees.voixSysteme || ''), date: String(donnees.date || ''),
     };
   }

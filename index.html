@@ -28,6 +28,9 @@
         <button id="btn-tester" class="btn-rond" type="button" aria-label="Tester le son (bip et annonce)" title="Tester le son">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4.5v15L8 15H4zM16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18.4 6a8.5 8.5 0 0 1 0 12L17 16.6a6.5 6.5 0 0 0 0-9.2z"/></svg>
         </button>
+        <button id="btn-suivi" class="btn-rond" type="button" aria-label="Calendrier de suivi" title="Calendrier de suivi">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h2.5A1.5 1.5 0 0 1 21 5.5v14a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-14A1.5 1.5 0 0 1 4.5 4H7zm-2 7v10h14V9zm2 2.5h3v3H7z"/></svg>
+        </button>
         <button id="btn-reglages" class="btn-rond" type="button" aria-label="Réglages" title="Réglages">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h10.2a3 3 0 0 1 5.6 0H21v2h-2.2a3 3 0 0 1-5.6 0H3zm13 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM3 16h2.2a3 3 0 0 1 5.6 0H21v2H10.8a3 3 0 0 1-5.6 0H3zm5 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>
         </button>
@@ -140,7 +143,7 @@
 
     <section class="bloc">
       <h2>Sauvegarde</h2>
-      <p class="aide">Un fichier avec vos séances, vos enregistrements et les voix : pour passer de l'iPhone au Mac,
+      <p class="aide">Un fichier avec vos séances, votre calendrier, vos enregistrements et les voix : pour passer de l'iPhone au Mac,
         ou garder une copie. Ce fichier est personnel : ne le publiez pas.</p>
       <button id="btn-exporter" class="btn btn-secondaire btn-large" type="button">Exporter</button>
       <label class="btn btn-secondaire btn-large" for="fichier-sauvegarde">Importer une sauvegarde</label>
@@ -152,6 +155,35 @@
     <p id="message-reglages" class="message" role="status"></p>
 
     <p class="pied">Version <span class="version"></span></p>
+  </section>
+
+  <!-- Calendrier de suivi : les séances faites s'y inscrivent toutes seules -->
+  <section id="ecran-suivi" class="ecran page" hidden>
+    <header class="entete">
+      <button id="btn-retour-suivi" class="btn btn-secondaire" type="button">‹ Retour</button>
+      <h1>Suivi</h1>
+    </header>
+    <div class="mois">
+      <button id="mois-precedent" class="btn-rond" type="button" aria-label="Mois précédent">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>
+      </button>
+      <h2 id="mois-titre" aria-live="polite"></h2>
+      <button id="mois-suivant" class="btn-rond" type="button" aria-label="Mois suivant">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 5.4 10 4l8 8-8 8-1.4-1.4 6.6-6.6z"/></svg>
+      </button>
+    </div>
+    <div class="resume-mois">
+      <span><b id="mois-nombre">0</b> <span id="mois-nombre-texte">séance</span></span>
+      <span><b id="mois-duree">0 min</b> d'entraînement</span>
+    </div>
+    <div class="grille-mois grille-entete" aria-hidden="true">
+      <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+    </div>
+    <div id="grille-jours" class="grille-mois"></div>
+    <h2 id="jour-titre" class="titre-liste"></h2>
+    <ul id="jour-liste" class="jour-liste"></ul>
+    <p id="jour-vide" class="aide"></p>
+    <p id="message-suivi" class="message" role="status"></p>
   </section>
 
   <!-- Séance en cours -->

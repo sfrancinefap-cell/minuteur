@@ -143,25 +143,41 @@ export class Chrono {
     this.horloge = horloge;
     this.depart = null; // horodatage correspondant à la position 0
     this.pauseA = null; // horodatage de la mise en pause
+    this.actif = 0; // temps de marche déjà compté (ms), pauses exclues
+    this.actifDepuis = null; // horodatage de la dernière mise en marche
   }
   get demarre() { return this.depart !== null; }
   get enPause() { return this.pauseA !== null; }
   demarrer(position = 0) {
-    this.depart = this.horloge() - position;
+    const maintenant = this.horloge();
+    this.depart = maintenant - position;
     this.pauseA = null;
+    this.actif = 0;
+    this.actifDepuis = maintenant;
   }
   ecoule() {
     if (this.depart === null) return 0;
     const reference = this.pauseA ?? this.horloge();
     return reference - this.depart;
   }
+  // Temps réellement passé depuis le départ, sans les pauses. Suivant /
+  // Précédent déplacent la position dans la séance, pas ce temps-là.
+  tempsActif() {
+    if (this.actifDepuis === null) return this.actif;
+    return this.actif + (this.horloge() - this.actifDepuis);
+  }
   pause() {
-    if (this.depart !== null && this.pauseA === null) this.pauseA = this.horloge();
+    if (this.depart === null || this.pauseA !== null) return;
+    this.pauseA = this.horloge();
+    this.actif += this.pauseA - this.actifDepuis;
+    this.actifDepuis = null;
   }
   reprendre() {
     if (this.pauseA === null) return;
-    this.depart += this.horloge() - this.pauseA; // décale le départ de la durée de la pause
+    const maintenant = this.horloge();
+    this.depart += maintenant - this.pauseA; // décale le départ de la durée de la pause
     this.pauseA = null;
+    this.actifDepuis = maintenant;
   }
   allerA(position) {
     const reference = this.pauseA ?? this.horloge();
@@ -170,6 +186,8 @@ export class Chrono {
   arreter() {
     this.depart = null;
     this.pauseA = null;
+    this.actif = 0;
+    this.actifDepuis = null;
   }
 }
 

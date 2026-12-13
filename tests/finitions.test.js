@@ -51,7 +51,7 @@ test('contraste : textes des pages (≥ 4,5, texte principal ≥ 7)', () => {
   assert.ok(contraste(couleurs.texte, couleurs.fond) >= 7);
   assert.ok(contraste(couleurs.gris, couleurs.fond) >= 7);
   assert.ok(contraste(couleurs.gris, couleurs.carte) >= 7);
-  for (const c of ['rouge', 'vert', 'jaune']) {
+  for (const c of ['rouge', 'vert', 'jaune', 'orange']) {
     assert.ok(contraste(couleurs[c], couleurs.fond) >= 4.5, c);
     assert.ok(contraste(couleurs[c], couleurs.carte) >= 4.5, c);
   }

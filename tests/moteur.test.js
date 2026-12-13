@@ -266,3 +266,23 @@ test('nom d\'exercice → clé de voix', () => {
   assert.equal(cleExercice('Cœur'), 'ex-coeur');
   assert.equal(cleExercice('   '), '');
 });
+
+test('temps actif : pauses exclues, Suivant / Précédent sans effet', () => {
+  const h = horlogeFactice();
+  const c = new Chrono(h.lire);
+  assert.equal(c.tempsActif(), 0);
+  c.demarrer(0);
+  h.avancer(90_000);
+  c.pause();
+  h.avancer(300_000); // pause de 5 min
+  assert.equal(c.tempsActif(), 90_000);
+  c.pause(); // deux fois : sans effet
+  c.reprendre();
+  h.avancer(30_000);
+  c.allerA(200_000); // Suivant : la position saute, pas le temps passé
+  h.avancer(10_000);
+  assert.equal(c.tempsActif(), 130_000);
+  assert.equal(c.ecoule(), 210_000);
+  c.arreter();
+  assert.equal(c.tempsActif(), 0);
+});
