@@ -56,3 +56,20 @@ test('contraste : textes des pages (≥ 4,5, texte principal ≥ 7)', () => {
     assert.ok(contraste(couleurs[c], couleurs.carte) >= 4.5, c);
   }
 });
+
+// Le halo de la séance : la couleur de la phase à 24 % sur le fond (color-mix dans style.css).
+function melange(couleur, fond, part) {
+  const canal = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
+  return '#' + [1, 3, 5].map((i) => Math.round(canal(couleur, i) * part + canal(fond, i) * (1 - part)).toString(16).padStart(2, '0')).join('');
+}
+
+test('contraste : séance (chiffres blancs ≥ 7, libellé coloré ≥ 3 car en grand) sur le halo de chaque phase', () => {
+  assert.match(lire('style.css'), /color-mix\(in srgb, var\(--phase\) 24%, transparent\)/);
+  for (const phase of ['jaune', 'rouge', 'bleu', 'violet', 'vert']) {
+    const halo = melange(couleurs[phase], couleurs.sombre, 0.24); // pire cas : fond le plus clair, centre du halo
+    assert.ok(contraste(couleurs.texte, halo) >= 7, `${phase} : chiffres ${contraste(couleurs.texte, halo).toFixed(1)}`);
+    assert.ok(contraste(couleurs[phase], halo) >= 3, `${phase} : libellé ${contraste(couleurs[phase], halo).toFixed(1)}`);
+  }
+  assert.ok(contraste(couleurs.texte, couleurs.pastille) >= 7); // texte des boutons
+  assert.ok(contraste(couleurs.fond, couleurs.texte) >= 7); // icône du grand bouton pause
+});

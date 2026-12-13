@@ -86,7 +86,7 @@ function majTemoins() {
   if (!seance) return;
   const t = [];
   if (!('wakeLock' in navigator)) t.push('⚠ écran allumé non disponible');
-  else t.push(verrouEcran ? '☀ écran allumé' : "⚠ l'écran peut s'éteindre");
+  else if (!verrouEcran && !seance.termine) t.push("⚠ l'écran peut s'éteindre");
   if (!audio.actif() && !chrono.enPause && !seance.termine) t.push("🔇 son coupé : touchez l'écran");
   ecrire('s-temoins', t.join(' · '));
 }
@@ -113,6 +113,7 @@ async function demarrerSeance(seanceChoisie) {
   };
   majBandeau();
   chrono.arreter();
+  $('s-case-exercice').classList.toggle('vide', seance.nbExercices < 2);
   boutonsSeance(false);
   afficherEcran('seance');
   rendre(etatA(phases, 0));
@@ -171,18 +172,36 @@ function jouer(ev, quand) {
   if (journal.length > 2000) journal.shift();
 }
 
+// Anneau : la part restante de la phase (1 = pleine, 0 = vide), calculée
+// à partir du même temps écoulé que les chiffres.
+const CIRCONFERENCE = 2 * Math.PI * 46; // rayon du cercle dans index.html
+let arcAffiche = null;
+function majArc(fraction) {
+  const f = Math.round(Math.min(1, Math.max(0, fraction)) * 1000) / 1000;
+  if (f === arcAffiche) return;
+  arcAffiche = f;
+  const arc = $('s-arc');
+  arc.style.strokeDasharray = `${CIRCONFERENCE} ${CIRCONFERENCE}`;
+  arc.style.strokeDashoffset = String((f - 1) * CIRCONFERENCE); // la partie vide avance dans le sens des aiguilles
+  arc.style.visibility = f > 0 ? '' : 'hidden';
+}
+
 function rendre(etat) {
   const ecran = $('ecran-seance');
+  const n = seance.nbExercices;
   if (etat.termine) {
     ecran.dataset.phase = 'fin';
     ecran.dataset.pause = '0';
     ecrire('s-libelle', 'Terminé');
-    ecrire('s-tour', `Tour ${seance.toursTotal} / ${seance.toursTotal}`);
+    ecrire('s-reste', '0:00');
+    ecrire('s-tour', `${seance.toursTotal} / ${seance.toursTotal}`);
+    ecrire('s-exercice', `${n} / ${n}`);
     ecrire('s-chiffres', '✓');
     $('s-chiffres').classList.remove('long');
-    ecrire('s-ligne1', 'Séance terminée');
+    majArc(1);
+    ecrire('s-prefixe', '');
+    ecrire('s-nom', 'Séance terminée');
     ecrire('s-ligne2', 'Durée : ' + formatMinutes(dureeTotale(seance.phases)));
-    ecrire('s-reste', '');
     ecrire('s-temoins', '');
     return;
   }
@@ -190,21 +209,25 @@ function rendre(etat) {
   ecran.dataset.phase = p.type;
   ecran.dataset.pause = chrono.enPause ? '1' : '0';
   ecrire('s-libelle', chrono.enPause ? 'En pause' : LIBELLES[p.type]);
-  ecrire('s-tour', `Tour ${p.tour} / ${seance.toursTotal}`);
+  ecrire('s-reste', formatMinutes(etat.restantTotal));
+  ecrire('s-tour', `${p.tour} / ${seance.toursTotal}`);
+  ecrire('s-exercice', `${p.exercice + 1} / ${n}`);
 
   const secondes = secondesAffichees(etat.restantPhase);
   ecrire('s-chiffres', secondes < 100 ? String(secondes) : formatMinutes(etat.restantPhase));
   $('s-chiffres').classList.toggle('long', secondes >= 100);
+  majArc(etat.restantPhase / p.duree);
 
   const prochain = effortSuivant(seance.phases, etat.indice);
   if (p.type === TRAVAIL) {
-    ecrire('s-ligne1', p.nom || 'Travail');
+    ecrire('s-prefixe', '');
+    ecrire('s-nom', p.nom || 'Travail');
     ecrire('s-ligne2', prochain ? 'Ensuite : ' + prochain.nom : 'Dernier effort');
   } else {
-    ecrire('s-ligne1', 'Ensuite : ' + (prochain ? prochain.nom : ''));
-    ecrire('s-ligne2', prochain && seance.nbExercices > 1 ? `Exercice ${prochain.exercice + 1} / ${seance.nbExercices}` : '');
+    ecrire('s-prefixe', prochain ? 'Ensuite : ' : '');
+    ecrire('s-nom', prochain ? prochain.nom : '');
+    ecrire('s-ligne2', '');
   }
-  ecrire('s-reste', 'Reste ' + formatMinutes(etat.restantTotal));
   majTemoins();
 }
 
@@ -465,6 +488,18 @@ function afficherListe() {
     const resume = document.createElement('p');
     resume.className = 'resume';
     resume.textContent = resumeSeance(s);
+    const texte = document.createElement('div');
+    texte.append(titre, resume);
+    const jouer = document.createElement('button');
+    jouer.type = 'button';
+    jouer.className = 'btn-jouer';
+    jouer.dataset.action = 'demarrer';
+    jouer.dataset.id = s.id;
+    jouer.setAttribute('aria-label', 'Démarrer ' + s.nom);
+    jouer.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+    const ligne = document.createElement('div');
+    ligne.className = 'carte-l1';
+    ligne.append(texte, jouer);
     const actions = document.createElement('div');
     actions.className = 'actions';
     actions.append(
@@ -472,7 +507,7 @@ function afficherListe() {
       bouton('Dupliquer', 'btn-secondaire', 'dupliquer', s.id),
       bouton('Supprimer', 'btn-secondaire btn-danger', 'supprimer', s.id),
     );
-    li.append(titre, resume, bouton('Démarrer', 'btn-principal', 'demarrer', s.id), actions);
+    li.append(ligne, actions);
     return li;
   }));
   $('liste-vide').hidden = seances.length > 0;

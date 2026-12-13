@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Minuteur">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0b0f15">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icones/icone-180.png">
@@ -23,27 +23,28 @@
   <main id="ecran-accueil" class="ecran page">
     <header class="entete">
       <h1>Minuteur</h1>
-      <button id="btn-reglages" class="btn btn-secondaire" type="button">Réglages</button>
+      <div class="icones">
+        <!-- Teste le son : si rien ne s'entend, le mode silencieux est activé. -->
+        <button id="btn-tester" class="btn-rond" type="button" aria-label="Tester le son (bip et annonce)" title="Tester le son">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4.5v15L8 15H4zM16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18.4 6a8.5 8.5 0 0 1 0 12L17 16.6a6.5 6.5 0 0 0 0-9.2z"/></svg>
+        </button>
+        <button id="btn-reglages" class="btn-rond" type="button" aria-label="Réglages" title="Réglages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h10.2a3 3 0 0 1 5.6 0H21v2h-2.2a3 3 0 0 1-5.6 0H3zm13 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM3 16h2.2a3 3 0 0 1 5.6 0H21v2H10.8a3 3 0 0 1-5.6 0H3zm5 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>
+        </button>
+      </div>
     </header>
-
-    <div class="alerte" role="note">
-      <p class="alerte-titre">🔕 Mode silencieux = aucun bip</p>
-      <p>Si une cloche barrée apparaît en haut de l'écran, le mode silencieux est activé.
-        Désactivez-le avec le bouton Action (côté gauche de l'iPhone) ou depuis le Centre de contrôle.</p>
-    </div>
+    <p id="message-accueil" class="message" role="status"></p>
 
     <h2 class="titre-liste">Mes séances</h2>
     <ul id="liste-seances" class="liste-seances"></ul>
     <p id="liste-vide" class="aide" hidden>Aucune séance : créez-en une ci-dessous.</p>
 
-    <button id="btn-nouvelle" class="btn btn-secondaire btn-large" type="button" aria-expanded="false">+ Nouvelle séance</button>
+    <button id="btn-nouvelle" class="btn btn-large btn-pointilles" type="button" aria-expanded="false">+ Nouvelle séance</button>
     <div id="choix-nouvelle" class="choix-nouvelle" hidden>
       <p class="aide">Partir de :</p>
       <div id="choix-modeles" class="grille-boutons"></div>
     </div>
 
-    <button id="btn-tester" class="btn btn-secondaire btn-large" type="button">Tester le son (bip + annonce)</button>
-    <p id="message-accueil" class="message" role="status"></p>
 
     <p class="pied">Version <span class="version"></span></p>
   </main>
@@ -156,35 +157,42 @@
   <!-- Séance en cours -->
   <section id="ecran-seance" class="ecran seance" hidden data-phase="preparation">
     <div class="s-haut">
-      <span id="s-libelle" class="s-libelle"></span>
-      <span id="s-tour" class="s-tour"></span>
+      <div class="s-case"><small>Reste</small><span id="s-reste"></span></div>
+      <div class="s-case"><small>Tour</small><span id="s-tour"></span></div>
+      <div id="s-case-exercice" class="s-case"><small>Exercice</small><span id="s-exercice"></span></div>
     </div>
-    <div id="s-chiffres" class="s-chiffres"></div>
-    <div class="s-infos">
-      <div id="s-ligne1" class="s-ligne1"></div>
-      <div id="s-ligne2" class="s-ligne2"></div>
-      <div class="s-ligne3">
-        <span id="s-reste"></span>
-        <span id="s-temoins" class="s-temoins"></span>
+    <div id="s-ligne1" class="s-ligne1"><span id="s-prefixe" class="s-prefixe"></span><span id="s-nom"></span></div>
+    <div class="s-zone">
+      <div class="s-anneau">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="s-piste" cx="50" cy="50" r="46"/>
+          <circle id="s-arc" class="s-arc" cx="50" cy="50" r="46"/>
+        </svg>
+        <div class="s-centre">
+          <div id="s-chiffres" class="s-chiffres"></div>
+          <div id="s-libelle" class="s-libelle"></div>
+        </div>
       </div>
     </div>
+    <div id="s-ligne2" class="s-ligne2"></div>
+    <div id="s-temoins" class="s-temoins"></div>
     <div class="s-commandes">
       <button id="s-precedent" class="s-btn" type="button" aria-label="Précédent">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.5v14H5zM20 5v14L9 12z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
       </button>
-      <button id="s-pause" class="s-btn" type="button" aria-label="Pause">
-        <svg class="icone-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
-        <svg class="icone-lecture" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+      <button id="s-pause" class="s-btn s-btn-principal" type="button" aria-label="Pause">
+        <svg class="icone-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"/></svg>
+        <svg class="icone-lecture" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15l12-7.5z"/></svg>
       </button>
       <button id="s-suivant" class="s-btn" type="button" aria-label="Suivant">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 5H19v14h-2.5zM4 5v14l11-7z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg>
       </button>
-      <button id="s-arret" class="s-btn s-arret" type="button" aria-label="Arrêt : maintenir appuyé">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
-        <small>maintenir</small>
-      </button>
-      <button id="s-retour" class="s-btn s-retour" type="button" hidden>Retour</button>
+      <button id="s-retour" class="s-retour" type="button" hidden>Retour</button>
     </div>
+    <button id="s-arret" class="s-arret" type="button" aria-label="Arrêt : maintenir appuyé">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+      Maintenir pour arrêter
+    </button>
   </section>
 
   <!-- Mise à jour disponible (jamais pendant une séance) -->
