@@ -20,10 +20,20 @@ export function base64VersOctets(texte) {
   return octets.buffer;
 }
 
-// « minuteur-sauvegarde-2026-12-13.json »
+const deux = (n) => String(n).padStart(2, '0');
+
+// « minuteur-sauvegarde-2026-12-13-15h42.json » : l'heure distingue deux
+// exports du même jour (le plus récent est facile à retrouver dans Fichiers).
 export function nomFichierSauvegarde(date = new Date()) {
-  const jour = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-  return `minuteur-sauvegarde-${jour}.json`;
+  const jour = [date.getFullYear(), deux(date.getMonth() + 1), deux(date.getDate())].join('-');
+  return `minuteur-sauvegarde-${jour}-${deux(date.getHours())}h${deux(date.getMinutes())}.json`;
+}
+
+// « 13/12/2026 à 15 h 42 » (heure de l'appareil)
+export function dateLisible(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()} à ${d.getHours()} h ${deux(d.getMinutes())}`;
 }
 
 export function creerSauvegarde(seances, sons, versionApp, voixSysteme = '', date = new Date()) {
@@ -44,7 +54,8 @@ function sonValide(v) {
 
 // Lit le contenu d'un fichier importé : fichier de voix (fabriqué sur le Mac)
 // ou sauvegarde. Renvoie { type, seances, sons, voixSysteme } ; lève une
-// erreur si le fichier n'est ni l'un ni l'autre.
+// erreur si le fichier n'est ni l'un ni l'autre. Pour une sauvegarde, « date »
+// est le moment de l'export.
 export function lireFichierImporte(texte) {
   let donnees;
   try {
@@ -63,29 +74,42 @@ export function lireFichierImporte(texte) {
     const sons = donnees.sons.filter((v) => sonValide(v) && (v.source === 'mac' || v.source === 'moi')).map((v) => ({
       id: v.source + ':' + v.cle, source: v.source, cle: v.cle, texte: String(v.texte || v.cle), type: String(v.type || ''), octets: base64VersOctets(v.audio),
     }));
-    return { type: 'sauvegarde', seances: donnees.seances.map(normaliserSeance), sons, voixSysteme: String(donnees.voixSysteme || '') };
+    return {
+      type: 'sauvegarde', seances: donnees.seances.map(normaliserSeance), sons,
+      voixSysteme: String(donnees.voixSysteme || ''), date: String(donnees.date || ''),
+    };
   }
   throw new Error('format');
 }
 
-// Ajoute les séances importées. Celles qui ont le même identifiant sont
-// remplacées ; celles qui existent déjà à l'identique (par exemple les modèles
-// d'un autre appareil) sont ignorées. Rien n'est supprimé.
+// Ajoute les séances importées, sans jamais rien supprimer :
+// 1. une séance qui a le même identifiant qu'une séance de l'appareil la remplace ;
+// 2. sinon, si l'appareil a déjà une séance identique (par exemple le même modèle,
+//    installé au premier lancement de chaque appareil), elle n'est pas recopiée.
+//    Chaque séance de l'appareil ne compte qu'une fois : si le fichier contient
+//    deux séances identiques, l'appareil en aura deux aussi ;
+// 3. sinon, elle est ajoutée.
 const contenu = ({ id, ...reste }) => JSON.stringify(reste);
 
 export function fusionnerSeances(existantes, importees) {
   const seances = existantes.slice();
-  let ajoutees = 0;
+  const reconnues = new Set(); // indices des séances de l'appareil déjà associées au fichier
+  const restantes = [];
   let remplacees = 0;
   for (const s of importees) {
     const i = seances.findIndex((x) => x.id === s.id);
-    if (i !== -1) {
-      if (contenu(seances[i]) !== contenu(s)) remplacees++;
-      seances[i] = s;
-    } else if (!seances.some((x) => contenu(x) === contenu(s))) {
-      seances.push(s);
-      ajoutees++;
-    }
+    if (i === -1) { restantes.push(s); continue; }
+    if (contenu(seances[i]) !== contenu(s)) remplacees++;
+    seances[i] = s;
+    reconnues.add(i);
   }
-  return { seances, ajoutees, remplacees };
+  const nomsAjoutes = [];
+  const nExistantes = seances.length;
+  for (const s of restantes) {
+    const i = seances.findIndex((x, j) => j < nExistantes && !reconnues.has(j) && contenu(x) === contenu(s));
+    if (i !== -1) { reconnues.add(i); continue; }
+    seances.push(s);
+    nomsAjoutes.push(s.nom);
+  }
+  return { seances, ajoutees: nomsAjoutes.length, remplacees, nomsAjoutes };
 }

@@ -2,7 +2,7 @@
 import * as audio from './audio.js';
 import * as stockage from './stockage.js';
 import { enregistrer, enregistrementPossible } from './enregistrement.js';
-import { creerSauvegarde, lireFichierImporte, fusionnerSeances, nomFichierSauvegarde } from './sauvegarde.js';
+import { creerSauvegarde, lireFichierImporte, fusionnerSeances, nomFichierSauvegarde, dateLisible } from './sauvegarde.js';
 import { MODELES } from './modeles.js';
 import { VERSION } from './version.js';
 import {
@@ -354,9 +354,14 @@ async function importerFichier(fichier, idMessage) {
     stockage.demanderConservation();
     const illisibles = await rechargerSons();
     const voix = `${lu.sons.length - illisibles} voix`;
-    const texte = lu.type === 'voix'
-      ? `✓ ${voix} importées.`
-      : `✓ ${bilan.ajoutees} séance(s) ajoutée(s), ${bilan.remplacees} mise(s) à jour, ${voix} importées.`;
+    let texte = `✓ ${voix} importées.`;
+    if (lu.type === 'sauvegarde') {
+      const quand = dateLisible(lu.date);
+      const ajout = bilan.ajoutees
+        ? `Ajoutée(s) : ${bilan.nomsAjoutes.map((n) => `« ${n} »`).join(', ')}.`
+        : 'Aucune nouvelle séance : celles du fichier étaient déjà là.';
+      texte = `✓ Sauvegarde${quand ? ' du ' + quand : ''}. ${ajout} ${bilan.remplacees} mise(s) à jour, ${voix} importées.`;
+    }
     message(idMessage, texte + (illisibles ? ` ${illisibles} illisible(s).` : ''), illisibles ? 'erreur' : 'ok');
   } catch (e) {
     message(idMessage, "L'import a échoué : " + (e && e.message ? e.message : e), 'erreur');
@@ -375,7 +380,7 @@ function exporter() {
   const tactile = window.matchMedia('(pointer: coarse)').matches;
   if (tactile && navigator.canShare && navigator.canShare({ files: [fichier] })) {
     navigator.share({ files: [fichier] })
-      .then(() => message('message-sauvegarde', `✓ Sauvegarde partagée (${resume}).`, 'ok'))
+      .then(() => message('message-sauvegarde', `✓ ${nom} partagé (${resume}).`, 'ok'))
       .catch((e) => {
         if (e && e.name === 'AbortError') message('message-sauvegarde', 'Export annulé.');
         else telecharger(fichier, resume);

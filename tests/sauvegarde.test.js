@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  octetsVersBase64, base64VersOctets, creerSauvegarde, lireFichierImporte, fusionnerSeances, nomFichierSauvegarde,
+  octetsVersBase64, base64VersOctets, creerSauvegarde, lireFichierImporte, fusionnerSeances, nomFichierSauvegarde, dateLisible,
 } from '../js/sauvegarde.js';
-import { seancesInitiales, dupliquer } from '../js/seances.js';
+import { seancesInitiales, dupliquer, depuisModele, normaliserSeance } from '../js/seances.js';
 
 const octets = (...valeurs) => new Uint8Array(valeurs).buffer;
 const egaux = (a, b) => assert.deepEqual([...new Uint8Array(a)], [...new Uint8Array(b)]);
@@ -17,7 +17,8 @@ test('base64 : aller-retour exact, y compris pour un gros fichier', () => {
 });
 
 test('nom du fichier de sauvegarde', () => {
-  assert.equal(nomFichierSauvegarde(new Date(2026, 11, 3)), 'minuteur-sauvegarde-2026-12-03.json');
+  assert.equal(nomFichierSauvegarde(new Date(2026, 11, 3, 9, 5)), 'minuteur-sauvegarde-2026-12-03-09h05.json');
+  assert.equal(dateLisible(new Date(2026, 11, 3, 9, 5).toISOString()), '03/12/2026 à 9 h 05');
 });
 
 test('export puis import : séances et sons identiques', () => {
@@ -73,4 +74,27 @@ test('import sur un autre appareil : les modèles identiques ne sont pas dupliqu
   assert.deepEqual(r.seances.map((s) => s.nom), ['Tabata', 'HIIT 30/30', 'Circuit 6 exercices', 'Circuit du lundi']);
   assert.equal(r.ajoutees, 1);
   assert.equal(r.remplacees, 0);
+});
+
+test('import : une séance identique à une autre (modèle recréé sans changement) n\'est pas perdue', () => {
+  const iphone = seancesInitiales();
+  const tabata2 = normaliserSeance(depuisModele('tabata')); // « Nouvelle séance » > Tabata, enregistrée telle quelle
+  const fichier = [...iphone, tabata2];
+  const mac = seancesInitiales();
+  const r = fusionnerSeances(mac, fichier);
+  assert.deepEqual(r.seances.map((s) => s.nom), ['Tabata', 'HIIT 30/30', 'Circuit 6 exercices', 'Tabata']);
+  assert.deepEqual(r.nomsAjoutes, ['Tabata']);
+  // Réimporter le même fichier ne crée aucun doublon
+  const r2 = fusionnerSeances(r.seances, fichier);
+  assert.equal(r2.seances.length, 4);
+  assert.equal(r2.ajoutees, 0);
+  // Même chose quand la copie est traitée avant l'originale
+  const r3 = fusionnerSeances(r.seances, [tabata2, ...iphone]);
+  assert.equal(r3.seances.length, 4);
+});
+
+test('import : la date de la sauvegarde est lue', () => {
+  const d = new Date(2026, 11, 13, 15, 42);
+  const lu = lireFichierImporte(JSON.stringify(creerSauvegarde(seancesInitiales(), [], '0.3.1', '', d)));
+  assert.equal(dateLisible(lu.date), '13/12/2026 à 15 h 42');
 });

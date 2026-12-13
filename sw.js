@@ -5,7 +5,7 @@
 // navigateur voit que ce fichier a changé, télécharge la nouvelle version en
 // contournant le cache, puis l'app propose « Recharger ».
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const CACHE = 'minuteur-' + VERSION;
 const FICHIERS = [
   './',
