@@ -149,8 +149,9 @@ h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
 .ed-num { font-weight: 900; font-size: 1.3rem; min-width: 1.6rem; text-align: center; color: var(--gris); }
 .ed-ex-voix { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 2.8rem; margin: .3rem 0; }
 .ed-voix-etat { color: var(--gris); font-weight: 600; margin-right: auto; }
-.ed-ex-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .5rem; }
-.ed-ex-actions .btn { padding: .3rem .4rem; font-size: .85rem; white-space: nowrap; }
+.ed-ex-actions { display: grid; grid-template-columns: 2.8rem repeat(3, 1fr); gap: .45rem; margin-top: .5rem; }
+.ed-ex-actions .btn { padding: .3rem .35rem; font-size: .85rem; white-space: nowrap; min-width: 0; }
+.ed-ex-actions .btn-inserer { font-size: 1.5rem; line-height: 1; padding: 0; }
 .ed-total { font-size: 1.2rem; margin: 1rem 0 .3rem; }
 .reglage-sons { margin-top: .2rem; }
 .sons-choix { display: flex; align-items: center; gap: .5rem; min-width: 0; }
@@ -280,7 +281,20 @@ body:has(.bandeau-maj:not([hidden])) .page { padding-bottom: calc(env(safe-area-
 .seance[data-pause="1"] .s-chiffres, .seance[data-pause="1"] .s-arc { opacity: .45; }
 .seance[data-pause="1"] .s-libelle { color: var(--texte); }
 
-.s-ligne2 { grid-area: ensuite; max-width: 100%; text-align: center; min-height: 1.4em; font-size: clamp(1.05rem, 5vw, 1.4rem); color: var(--gris); overflow-wrap: anywhere; }
+.s-ligne2 { grid-area: ensuite; align-self: center; max-width: 100%; text-align: center; min-height: 1.4em; font-size: clamp(1.05rem, 5vw, 1.4rem); color: var(--gris); overflow-wrap: anywhere; }
+/* La ligne sous l'anneau garde la hauteur de la pastille « Ensuite » : rien ne bouge quand elle apparaît. */
+.seance { --hauteur-a-venir: 3.5rem; }
+.s-ligne2 { min-height: var(--hauteur-a-venir); display: flex; align-items: center; justify-content: center; }
+.s-a-venir {
+  grid-area: ensuite; align-self: center; max-width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: .3rem 1.1rem; border-radius: 1.2rem;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18);
+  text-align: center; overflow-wrap: anywhere;
+}
+.s-a-venir small { font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gris); line-height: 1.2; }
+.s-a-venir small:empty { display: none; }
+.s-a-venir span { font-size: clamp(1.2rem, 6vw, 1.6rem); font-weight: 800; line-height: 1.15; color: var(--texte); }
 .s-temoins { grid-area: temoins; font-size: .8rem; font-weight: 700; color: var(--jaune); text-align: center; }
 .s-temoins:empty { display: none; }
 
@@ -339,6 +353,9 @@ body:has(.bandeau-maj:not([hidden])) .page { padding-bottom: calc(env(safe-area-
   .s-zone { margin: -.2rem 0; }
   .s-ligne1 { font-size: clamp(1.2rem, 7dvh, 2rem); }
   .s-ligne2 { font-size: clamp(1rem, 5dvh, 1.3rem); }
+  .seance { --hauteur-a-venir: 3rem; }
+  .s-a-venir { padding: .2rem 1rem; }
+  .s-a-venir span { font-size: clamp(1.05rem, 5.5dvh, 1.4rem); }
   .s-btn { width: 3.3rem; height: 3.3rem; }
   .s-btn-principal { width: 4.4rem; height: 4.4rem; }
   .s-btn-petit { width: 2.9rem; height: 2.9rem; }

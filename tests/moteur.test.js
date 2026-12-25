@@ -286,3 +286,29 @@ test('temps actif : pauses exclues, Suivant / Précédent sans effet', () => {
   c.arreter();
   assert.equal(c.tempsActif(), 0);
 });
+
+test('« Ensuite » : seulement dans les 10 dernières secondes de l\'effort', async () => {
+  const { aVenir, SEUIL_ENSUITE_MS } = await import('../js/moteur.js');
+  assert.equal(SEUIL_ENSUITE_MS, 10000);
+  const phases = construirePhases({ preparation: 10, tours: 2, reposEntreTours: 0, exercices: [
+    { nom: 'Squats', effort: 40, repos: 20 }, { nom: 'Pompes', effort: 8, repos: 0 } ] });
+  // préparation, Squats, repos, Pompes, repos (fin de tour), Squats, repos, Pompes
+  const squats1 = phases.findIndex((p) => p.type === 'travail');
+  assert.equal(aVenir(phases, squats1, 10001, false), null);
+  assert.deepEqual(aVenir(phases, squats1, 10000, false), { nom: 'Pompes' });
+  assert.deepEqual(aVenir(phases, squats1, 500, false), { nom: 'Pompes' });
+  assert.equal(aVenir(phases, 0, 5000, false), null); // préparation
+  assert.equal(aVenir(phases, squats1 + 1, 5000, false), null); // repos
+  // effort de 8 s : dès son début
+  const pompes1 = squats1 + 2;
+  assert.equal(phases[pompes1].nom, 'Pompes');
+  assert.deepEqual(aVenir(phases, pompes1, 8000, false), { nom: 'Squats' });
+  // dernier effort de la séance
+  const dernier = phases.length - 1;
+  assert.equal(aVenir(phases, dernier, 10001, false), null);
+  assert.deepEqual(aVenir(phases, dernier, 3000, false), { dernier: true });
+  // séance à un seul exercice : seulement « Dernier effort »
+  const tabata = construirePhases({ preparation: 10, tours: 8, reposEntreTours: 0, exercices: [{ nom: 'Burpees', effort: 20, repos: 10 }] });
+  assert.equal(aVenir(tabata, 1, 5000, true), null);
+  assert.deepEqual(aVenir(tabata, tabata.length - 1, 5000, true), { dernier: true });
+});

@@ -52,6 +52,14 @@ export function seancesInitiales() {
   return MODELES.map((m) => depuisModele(m.id));
 }
 
+// Nouvel exercice juste après le i-ième (bouton « + » de l'éditeur) : mêmes durées, nom vide.
+export function insererApres(exercices, i) {
+  const modele = exercices[i] || exercices.at(-1) || { effort: 40, repos: 20 };
+  const liste = exercices.slice();
+  liste.splice(i + 1, 0, { nom: '', effort: modele.effort, repos: modele.repos });
+  return liste;
+}
+
 export function dupliquer(seance) {
   return { ...copie(seance), id: nouvelId(), nom: seance.nom + ' (copie)' };
 }

@@ -8,6 +8,9 @@ HTML, CSS et JavaScript, sans framework, sans dépendance, sans compte, sans sta
   une séance arrêtée aussi, après au moins une minute (temps réel, pauses exclues).
 - Jeux de sons (`js/sons.js`) : Bips, Cloche de ring, Sifflet, Bois, Marimba, Rétro, un par séance.
   Tous synthétisés par l'app : aucun fichier son.
+- Pendant un effort, l'exercice suivant s'affiche sous l'anneau dans les 10 dernières secondes
+  (« Dernier effort » à la fin de la séance).
+- Éditeur : « + » sur un exercice en insère un nouveau juste en dessous.
 - Volume des sons de l'app : de 10 % à 100 % (100 % = le plus fort sans grésiller), dans Réglages
   et pendant la séance. Il ne règle pas la musique.
 - Les sons et les annonces passent par Web Audio, avec une session audio `ambient`

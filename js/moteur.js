@@ -117,6 +117,23 @@ export function effortSuivant(phases, indice) {
   return null;
 }
 
+// Pendant un effort, l'exercice suivant s'affiche dans ses 10 dernières secondes.
+export const SEUIL_ENSUITE_MS = 10_000;
+
+// Ce que la pastille sous l'anneau annonce pendant l'effort en cours :
+// - null : rien (avant les 10 dernières secondes, pendant un repos…) ;
+// - { dernier: true } : c'est le dernier effort de la séance ;
+// - { nom } : l'exercice suivant. Pas affiché si la séance n'a qu'un exercice
+//   (le suivant est toujours le même).
+export function aVenir(phases, indice, restantMs, unSeulExercice) {
+  const p = phases[indice];
+  if (!p || p.type !== TRAVAIL || restantMs > SEUIL_ENSUITE_MS) return null;
+  const prochain = effortSuivant(phases, indice);
+  if (!prochain) return { dernier: true };
+  if (unSeulExercice) return null;
+  return { nom: prochain.nom };
+}
+
 export function effortPrecedent(phases, indice) {
   for (let j = indice - 1; j >= 0; j--) if (phases[j].type === TRAVAIL) return phases[j];
   return null;

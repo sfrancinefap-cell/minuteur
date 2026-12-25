@@ -13,11 +13,11 @@ import { VERSION } from './version.js';
 import {
   construirePhases, dureeTotale, etatA, secondesAffichees, formatMinutes, effortSuivant,
   cibleSuivante, ciblePrecedente, Chrono, evenementsSonores, indiceEvenement, nombreDeTours,
-  cleExercice, TRAVAIL,
+  cleExercice, TRAVAIL, aVenir,
 } from './moteur.js';
 import {
   normaliserSeance, seanceVide, depuisModele, seancesInitiales, dupliquer, dureeSeance, resumeSeance,
-  nouvelId, LIMITE_SECONDES, LIMITE_TOURS,
+  nouvelId, insererApres, LIMITE_SECONDES, LIMITE_TOURS,
 } from './seances.js';
 
 const $ = (id) => document.getElementById(id);
@@ -226,6 +226,15 @@ function majArc(fraction) {
   arc.style.visibility = f > 0 ? '' : 'hidden';
 }
 
+// Pastille sous l'anneau, dans les 10 dernières secondes de l'effort :
+// « ENSUITE Squats », ou « Dernier effort ». Sa place est réservée : l'anneau ne bouge pas.
+function afficherAVenir(info) {
+  $('s-a-venir').hidden = !info;
+  if (!info) return;
+  ecrire('s-a-venir-titre', info.dernier ? '' : 'Ensuite');
+  ecrire('s-a-venir-nom', info.dernier ? 'Dernier effort' : info.nom);
+}
+
 function rendre(etat) {
   const ecran = $('ecran-seance');
   const n = seance.nbExercices;
@@ -241,6 +250,7 @@ function rendre(etat) {
     majArc(1);
     ecrire('s-prefixe', '');
     ecrire('s-nom', 'Séance terminée');
+    afficherAVenir(null);
     ecrire('s-ligne2', 'Durée : ' + formatMinutes(dureeTotale(seance.phases)) + (seance.inscrite ? ' · inscrite au calendrier' : ''));
     ecrire('s-temoins', '');
     return;
@@ -259,15 +269,15 @@ function rendre(etat) {
   majArc(etat.restantPhase / p.duree);
 
   const prochain = effortSuivant(seance.phases, etat.indice);
+  ecrire('s-ligne2', '');
   if (p.type === TRAVAIL) {
     ecrire('s-prefixe', '');
     ecrire('s-nom', p.nom || 'Travail');
-    ecrire('s-ligne2', prochain ? 'Ensuite : ' + prochain.nom : 'Dernier effort');
   } else {
     ecrire('s-prefixe', prochain ? 'Ensuite : ' : '');
     ecrire('s-nom', prochain ? prochain.nom : '');
-    ecrire('s-ligne2', '');
   }
+  afficherAVenir(aVenir(seance.phases, etat.indice, etat.restantPhase, seance.nbExercices < 2));
   majTemoins();
 }
 
@@ -803,8 +813,9 @@ const MODELE_EXERCICE = `
   <div class="reglage">${'<span>Effort</span>' + pas('effort', 'Effort')}</div>
   <div class="reglage">${'<span>Repos</span>' + pas('repos', 'Repos')}</div>
   <div class="ed-ex-actions">
-    <button class="btn btn-petit btn-secondaire" type="button" data-action="monter">↑ Monter</button>
-    <button class="btn btn-petit btn-secondaire" type="button" data-action="descendre">↓ Descendre</button>
+    <button class="btn btn-petit btn-secondaire btn-inserer" type="button" data-action="inserer" aria-label="Ajouter un exercice après celui-ci">+</button>
+    <button class="btn btn-petit btn-secondaire" type="button" data-action="monter">↑ Haut</button>
+    <button class="btn btn-petit btn-secondaire" type="button" data-action="descendre">↓ Bas</button>
     <button class="btn btn-petit btn-secondaire btn-danger" type="button" data-action="retirer">Retirer</button>
   </div>`;
 
@@ -1046,6 +1057,12 @@ function initialiserEditeur() {
     if (action === 'enregistrer') return void basculerEnregistrement(li);
     if (action === 'ecouter') return void ecouterExercice(li);
     if (enregistrementEnCours) return; // pas de réorganisation pendant un enregistrement
+    if (action === 'inserer') {
+      brouillon.exercices = insererApres(ex, i);
+      afficherExercices();
+      $('ed-exercices').querySelectorAll('.ed-ex-nom')[i + 1].focus();
+      return;
+    }
     if (action === 'monter' && i > 0) [ex[i - 1], ex[i]] = [ex[i], ex[i - 1]];
     else if (action === 'descendre' && i < ex.length - 1) [ex[i + 1], ex[i]] = [ex[i], ex[i + 1]];
     else if (action === 'retirer' && ex.length > 1) ex.splice(i, 1);

@@ -72,3 +72,16 @@ test('jeu de sons : Bips par défaut, un jeu inconnu devient Bips, « Dupliquer 
   assert.equal(cloche.sons, 'cloche');
   assert.equal(dupliquer(cloche).sons, 'cloche');
 });
+
+test('« + » : un exercice vide juste après, avec les mêmes durées', async () => {
+  const { insererApres } = await import('../js/seances.js');
+  const circuit = depuisModele('circuit-6');
+  const avant = JSON.stringify(circuit.exercices);
+  const liste = insererApres(circuit.exercices, 1); // sous « Squats »
+  assert.equal(liste.length, 7);
+  assert.deepEqual(liste[2], { nom: '', effort: 40, repos: 20 });
+  assert.deepEqual(liste.map((e) => e.nom), ['Jumping jacks', 'Squats', '', 'Pompes', 'Fentes', 'Mountain climbers', 'Gainage']);
+  assert.equal(JSON.stringify(circuit.exercices), avant); // la liste d'origine n'est pas modifiée
+  const dernier = insererApres([{ nom: 'A', effort: 25, repos: 5 }], 0);
+  assert.deepEqual(dernier, [{ nom: 'A', effort: 25, repos: 5 }, { nom: '', effort: 25, repos: 5 }]);
+});
